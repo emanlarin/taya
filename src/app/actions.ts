@@ -77,7 +77,7 @@ export async function updateProfile(_: ActionState, form: FormData): Promise<Act
     if (file.size > 2 * 1024 * 1024) return { error: "Hanggang 2MB lang ang larawan." };
     const ext = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
     const path = `${user.id}/avatar-${Date.now()}.${ext}`;
-    const up = await sb.storage.from("avatars").upload(path, file, { upsert: true, contentType: file.type });
+    const up = await sb.storage.from("avatars").upload(path, file, { upsert: false, contentType: file.type });
     if (up.error) return { error: "Hindi na-upload ang larawan. Subukan ulit." };
     avatar_url = sb.storage.from("avatars").getPublicUrl(path).data.publicUrl;
   }

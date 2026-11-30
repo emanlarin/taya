@@ -326,7 +326,7 @@ end $$;
 -- RPC: rotate invite code (admin only)
 -- ---------------------------------------------------------------------------
 create or replace function public.rotate_invite_code(p_group uuid)
-returns text language plpgsql security definer set search_path = public as $$
+returns text language plpgsql security definer set search_path = public, extensions as $$
 declare c text := upper(substr(encode(gen_random_bytes(6),'hex'),1,8));
 begin
   if not public.is_group_admin(p_group) then raise exception 'Not allowed'; end if;
@@ -450,3 +450,18 @@ create policy avatars_write on storage.objects for insert to authenticated
   with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
 create policy avatars_update on storage.objects for update to authenticated
   using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- avatars bucket is public: anyone may read; users manage only their own folder
+create policy avatars_read on storage.objects for select to public
+  using (bucket_id = 'avatars');
+
+-- ---------------------------------------------------------------------------
+-- Table privileges for the Data API. RLS (above) still decides which ROWS a
+-- user can touch; these grants only let signed-in users reach the tables.
+-- ---------------------------------------------------------------------------
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on all functions in schema public to authenticated;
+alter default privileges in schema public
+  grant select, insert, update, delete on tables to authenticated;

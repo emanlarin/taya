@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Logo } from "@/components/ui";
+import { Credit, Logo } from "@/components/ui";
 
 const steps = [
   { n: "1", t: "Gumawa ng grupo", d: "Barkada, pamilya, officemates, o biyahe — isang grupo, isang lugar." },
@@ -68,7 +68,7 @@ export default function Landing() {
       </main>
 
       <footer className="border-t border-ivory-300 py-8 text-center text-sm text-charcoal-400">
-        <Logo /> <p className="mt-2">Gawa sa Pilipinas, para sa mga Pilipino.</p>
+        <Logo /> <Credit className="mt-3" />
       </footer>
     </div>
   );

@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatPHP } from "@/lib/engine";
 import { displayName, type Profile } from "@/lib/types";
+import { site } from "@/lib/site";
 
 /** Taya mark: a tiny woven square (hatian = shared weave) + wordmark. */
 export function Logo({ size = "md", light = false }: { size?: "md" | "lg"; light?: boolean }) {
@@ -102,5 +103,21 @@ export function BackLink({ href, children }: { href: string; children: ReactNode
     <Link href={href} className="mb-3 inline-flex items-center gap-1 text-sm font-semibold text-forest hover:underline">
       <span aria-hidden>←</span> {children}
     </Link>
+  );
+}
+
+/** "Ginawa ni <name>" credit line. Edit the name in src/lib/site.ts or via Vercel env vars. */
+export function Credit({ className = "" }: { className?: string }) {
+  const name = site.creatorUrl ? (
+    <a href={site.creatorUrl} target="_blank" rel="noopener noreferrer" className="font-bold text-forest underline-offset-2 hover:underline">
+      {site.creatorName}
+    </a>
+  ) : (
+    <strong className="font-bold text-forest">{site.creatorName}</strong>
+  );
+  return (
+    <p className={`text-sm text-charcoal-400 ${className}`}>
+      Ginawa ni {name} sa Pilipinas 🇵🇭
+    </p>
   );
 }

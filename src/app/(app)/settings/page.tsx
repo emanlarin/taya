@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { PageHeader } from "@/components/ui";
+import { Credit, PageHeader } from "@/components/ui";
 import { SettingsForm } from "./settings-form";
 import { signOut } from "@/app/actions";
 
@@ -32,6 +32,7 @@ export default async function Settings() {
       <form action={signOut} className="mt-6">
         <button className="btn btn-danger w-full">Mag-logout</button>
       </form>
+      <Credit className="mt-8 text-center" />
     </div>
   );
 }
