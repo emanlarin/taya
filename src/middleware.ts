@@ -3,14 +3,39 @@ import { NextResponse, type NextRequest } from "next/server";
 
 const PUBLIC_PATHS = ["/", "/login", "/auth"];
 
+function envIsValid(): boolean {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
+  if (!url || !key) return false;
+  try {
+    return new URL(url).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 export async function middleware(request: NextRequest) {
+  try {
+    return await run(request);
+  } catch (err) {
+    // Never take the whole site down because of an auth hiccup.
+    // Protected pages re-check the session on the server and redirect to /login themselves.
+    console.error("[taya] middleware error:", err);
+    return NextResponse.next({ request });
+  }
+}
+
+async function run(request: NextRequest) {
   let response = NextResponse.next({ request });
 
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return response; // setup not finished yet
+  if (!envIsValid()) {
+    console.error("[taya] Supabase env vars are missing or invalid (check NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY).");
+    return response;
+  }
 
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    process.env.NEXT_PUBLIC_SUPABASE_URL!.trim(),
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!.trim(),
     {
       cookies: {
         getAll: () => request.cookies.getAll(),
