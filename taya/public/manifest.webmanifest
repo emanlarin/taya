@@ -1,0 +1,13 @@
+{
+  "name": "Taya — Sino ang taya?",
+  "short_name": "Taya",
+  "description": "Walang gulatan sa bayaran. Fair, simple, at transparent ang hatian.",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#FAF6EC",
+  "theme_color": "#1F4D3A",
+  "icons": [
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}
