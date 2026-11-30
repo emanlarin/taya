@@ -1,4 +1,4 @@
-# Taya — Sino ang taya?
+# Taya: Sino ang taya?
 
 > Walang gulatan sa bayaran. Fair, simple, at transparent ang hatian.
 
