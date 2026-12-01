@@ -13,12 +13,12 @@ export class MoneyError extends Error {
 /** Parse a user-typed peso value ("1,250.50", 1250.5, "₱300") into centavos. */
 export function toCentavos(input: string | number): number {
   if (typeof input === "number") {
-    if (!Number.isFinite(input)) throw new MoneyError("Hindi valid ang halaga.");
+    if (!Number.isFinite(input)) throw new MoneyError("Invalid amount.");
     return Math.round(input * 100);
   }
   const cleaned = input.replace(/[₱,\s]/g, "").replace(/^PHP/i, "");
   if (!/^-?\d+(\.\d{0,2})?$/.test(cleaned)) {
-    throw new MoneyError("Hindi valid ang halaga. Gamitin ang format na 1250.50");
+    throw new MoneyError("Invalid amount. Use a format like 1250.50");
   }
   const negative = cleaned.startsWith("-");
   const [whole, frac = ""] = cleaned.replace("-", "").split(".");
@@ -44,12 +44,12 @@ export function formatPHP(centavos: number, opts: { showSign?: boolean } = {}): 
  */
 export function allocateByWeights(total: number, weights: number[], offset = 0): number[] {
   if (!Number.isInteger(total)) throw new MoneyError("Total must be integer centavos.");
-  if (weights.length === 0) throw new MoneyError("Walang kasali sa hatian.");
+  if (weights.length === 0) throw new MoneyError("Nobody is included in the split.");
   if (weights.some((w) => !Number.isFinite(w) || w < 0)) {
     throw new MoneyError("Weights must be non-negative numbers.");
   }
   const sumW = weights.reduce((a, b) => a + b, 0);
-  if (sumW <= 0) throw new MoneyError("Kailangan ng kahit isang kalahok na may bahagi.");
+  if (sumW <= 0) throw new MoneyError("At least one person needs a share.");
 
   // Scale fractional weights to integers so BigInt math stays exact.
   const scale = weights.some((w) => !Number.isInteger(w)) ? 1_000_000 : 1;

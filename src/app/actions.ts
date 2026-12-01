@@ -26,7 +26,7 @@ export async function signIn(_: ActionState, form: FormData): Promise<ActionStat
     email: String(form.get("email") ?? "").trim(),
     password: String(form.get("password") ?? ""),
   });
-  if (error) return { error: "Mali ang email o password. Subukan ulit." };
+  if (error) return { error: "Wrong email or password. Try again." };
   redirect(safeNext(form.get("next")));
 }
 
@@ -34,8 +34,8 @@ export async function signUp(_: ActionState, form: FormData): Promise<ActionStat
   const sb = createClient();
   const fullName = String(form.get("full_name") ?? "").trim();
   const password = String(form.get("password") ?? "");
-  if (!fullName) return { error: "Ilagay ang pangalan mo." };
-  if (password.length < 8) return { error: "Hindi bababa sa 8 characters ang password." };
+  if (!fullName) return { error: "Please enter your name." };
+  if (password.length < 8) return { error: "Password must be at least 8 characters." };
 
   const { data, error } = await sb.auth.signUp({
     email: String(form.get("email") ?? "").trim(),
@@ -47,7 +47,7 @@ export async function signUp(_: ActionState, form: FormData): Promise<ActionStat
   });
   if (error) return { error: error.message };
   if (!data.session) {
-    return { ok: "Tingnan ang email mo at i-click ang link para ma-verify ang account." };
+    return { ok: "Check your email and click the link to verify your account." };
   }
   redirect(safeNext(form.get("next")));
 }
@@ -73,46 +73,46 @@ export async function updateProfile(_: ActionState, form: FormData): Promise<Act
 
   const file = form.get("avatar");
   if (file instanceof File && file.size > 0) {
-    if (!file.type.startsWith("image/")) return { error: "Larawan lang ang pwedeng i-upload." };
-    if (file.size > 2 * 1024 * 1024) return { error: "Hanggang 2MB lang ang larawan." };
+    if (!file.type.startsWith("image/")) return { error: "Please upload an image file." };
+    if (file.size > 2 * 1024 * 1024) return { error: "Image must be 2MB or smaller." };
     const ext = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
     const path = `${user.id}/avatar-${Date.now()}.${ext}`;
     const up = await sb.storage.from("avatars").upload(path, file, { upsert: false, contentType: file.type });
-    if (up.error) return { error: "Hindi na-upload ang larawan. Subukan ulit." };
+    if (up.error) return { error: "Couldn't upload the photo. Try again." };
     avatar_url = sb.storage.from("avatars").getPublicUrl(path).data.publicUrl;
   }
 
-  if (!full_name) return { error: "Kailangan ang pangalan." };
+  if (!full_name) return { error: "Name is required." };
   const { error } = await sb
     .from("profiles")
     .update({ full_name, nickname, gcash_number, updated_at: new Date().toISOString(), ...(avatar_url ? { avatar_url } : {}) })
     .eq("id", user.id);
-  if (error) return { error: "Hindi na-save. Subukan ulit." };
+  if (error) return { error: "Couldn't save. Try again." };
   revalidatePath("/", "layout");
-  return { ok: "Na-save na ang profile mo." };
+  return { ok: "Profile saved." };
 }
 
 // ---------------------------------------------------------------- groups
 export async function createGroup(_: ActionState, form: FormData): Promise<ActionState> {
   const sb = createClient();
   const name = String(form.get("name") ?? "").trim();
-  if (!name) return { error: "Bigyan ng pangalan ang grupo." };
+  if (!name) return { error: "Give your group a name." };
   const cat = Number(form.get("category_id")) || null;
   const { data, error } = await sb.rpc("create_group", {
     p_name: name,
     p_description: String(form.get("description") ?? "").trim() || null,
     p_category: cat,
   });
-  if (error) return { error: "Hindi nagawa ang grupo. Subukan ulit." };
+  if (error) return { error: "Couldn't create the group. Try again." };
   redirect(`/groups/${data}?welcome=1`);
 }
 
 export async function joinGroup(_: ActionState, form: FormData): Promise<ActionState> {
   const sb = createClient();
   const code = String(form.get("code") ?? "").trim();
-  if (!code) return { error: "Ilagay ang invite code." };
+  if (!code) return { error: "Enter the invite code." };
   const { data, error } = await sb.rpc("join_group_by_code", { p_code: code });
-  if (error) return { error: "Hindi valid ang invite code. Tanungin ang nag-imbita." };
+  if (error) return { error: "Invalid invite code. Ask the person who invited you." };
   redirect(`/groups/${data}`);
 }
 
@@ -153,7 +153,7 @@ export async function saveExpense(
 ): Promise<ActionState & { id?: string }> {
   const sb = createClient();
   try {
-    if (!draft.name.trim()) return { error: "Ilagay ang pangalan ng gastos." };
+    if (!draft.name.trim()) return { error: "Enter an expense name." };
     const { totalCentavos, splits, meta } = draftToSplit(draft);
 
     const { data, error } = await sb.rpc("save_expense", {
@@ -176,7 +176,7 @@ export async function saveExpense(
     return { id: data as string };
   } catch (e) {
     if (e instanceof SplitError || e instanceof MoneyError) return { error: e.message };
-    return { error: "May nangyaring mali. Subukan ulit." };
+    return { error: "Something went wrong. Try again." };
   }
 }
 
@@ -188,10 +188,10 @@ export async function deleteExpense(groupId: string, expenseId: string) {
 }
 
 function friendlyDbError(msg: string): string {
-  if (msg.includes("not allowed") || msg.includes("Not a member")) return "Wala kang pahintulot sa grupong ito.";
-  if (msg.includes("do not add up")) return "Hindi tugma ang hatian sa total. Subukan ulit.";
-  if (msg.includes("not in this group")) return "May kasali na hindi miyembro ng grupo.";
-  return "Hindi na-save ang gastos. Subukan ulit.";
+  if (msg.includes("not allowed") || msg.includes("Not a member")) return "You don't have access to this group.";
+  if (msg.includes("do not add up")) return "The split doesn't match the total. Try again.";
+  if (msg.includes("not in this group")) return "Someone in this split isn't a group member.";
+  return "Couldn't save the expense. Try again.";
 }
 
 // ---------------------------------------------------------------- settlements
@@ -243,8 +243,8 @@ export async function sendReminder(groupId: string, toUser: string, amountCentav
     p_to: toUser,
     p_amount: amountCentavos,
   });
-  if (error) return { error: error.message.includes("Nakapag") ? error.message : "Hindi naipadala ang paalala." };
-  return { ok: "Naipadala na ang paalala." };
+  if (error) return { error: error.message.includes("Nakapag") ? "You already sent a reminder today." : "Couldn't send the reminder." };
+  return { ok: "Reminder sent." };
 }
 
 // ---------------------------------------------------------------- notifications

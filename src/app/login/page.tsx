@@ -1,7 +1,7 @@
 import { Logo } from "@/components/ui";
 import { AuthForm } from "./auth-form";
 
-export const metadata = { title: "Mag-login" };
+export const metadata = { title: "Log in" };
 
 export default function LoginPage({ searchParams }: { searchParams: { mode?: string; next?: string } }) {
   return (

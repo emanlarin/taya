@@ -47,16 +47,16 @@ export function nightsBetween(start: string, end: string): number {
  */
 export function splitAccommodation(input: AccommodationInput): AccommodationResult {
   const nights = nightsBetween(input.checkIn, input.checkOut);
-  if (nights <= 0) throw new SplitError("Dapat nauna ang check-in sa check-out.");
+  if (nights <= 0) throw new SplitError("Check-in must be before check-out.");
   if (!Number.isInteger(input.totalCentavos) || input.totalCentavos <= 0) {
-    throw new SplitError("Dapat higit sa ₱0 ang halaga.");
+    throw new SplitError("The amount must be more than ₱0.");
   }
-  if (input.stays.length === 0) throw new SplitError("Magdagdag ng kahit isang bisita.");
+  if (input.stays.length === 0) throw new SplitError("Add at least one guest.");
 
   const fixed = input.fixedContributions ?? {};
   const fixedTotal = sum(Object.values(fixed));
   const pool = input.totalCentavos - fixedTotal;
-  if (pool < 0) throw new SplitError("Lampas sa total ang mga nakatakdang kontribusyon.");
+  if (pool < 0) throw new SplitError("Fixed contributions exceed the total.");
 
   const start = parseDay(input.checkIn);
   const nightsStayed: Record<string, number> = {};
@@ -66,9 +66,9 @@ export function splitAccommodation(input: AccommodationInput): AccommodationResu
     const a = parseDay(stay.arrival);
     const d = parseDay(stay.departure);
     if (a < start || d > start + nights) {
-      throw new SplitError("Nasa labas ng booking ang dating o alis ng isang bisita.");
+      throw new SplitError("A guest's arrival or departure is outside the booking.");
     }
-    if (d <= a) throw new SplitError("Dapat nauna ang dating kaysa alis.");
+    if (d <= a) throw new SplitError("Arrival must be before departure.");
     nightsStayed[stay.userId] = d - a;
     for (let night = a; night < d; night++) presence[night - start].push(stay.userId);
   }
@@ -76,7 +76,7 @@ export function splitAccommodation(input: AccommodationInput): AccommodationResu
   const empty = presence.findIndex((p) => p.length === 0);
   if (empty !== -1 && pool > 0) {
     throw new SplitError(
-      "May gabing walang bisita. Ayusin ang mga petsa o i-adjust ang booking."
+      "Some night has no guests. Fix the dates or adjust the booking."
     );
   }
 

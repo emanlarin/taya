@@ -57,8 +57,8 @@ describe("equal split", () => {
 describe("unequal / custom split", () => {
   it("unequal must match total exactly", () => {
     expect(computeSplit({ method: "unequal", totalCentavos: 1000, amounts: { a: 700, b: 300 } })).toEqual({ a: 700, b: 300 });
-    expect(() => computeSplit({ method: "unequal", totalCentavos: 1000, amounts: { a: 700, b: 200 } })).toThrow(/kulang/);
-    expect(() => computeSplit({ method: "unequal", totalCentavos: 1000, amounts: { a: 700, b: 400 } })).toThrow(/Sobra/);
+    expect(() => computeSplit({ method: "unequal", totalCentavos: 1000, amounts: { a: 700, b: 200 } })).toThrow(/short/);
+    expect(() => computeSplit({ method: "unequal", totalCentavos: 1000, amounts: { a: 700, b: 400 } })).toThrow(/over/);
   });
   it("custom: fixed amounts + the rest split equally", () => {
     const r = computeSplit({ method: "custom", totalCentavos: 10000, fixed: { a: 4000 }, rest: ["b", "c", "d"] });
@@ -123,7 +123,7 @@ describe("itemized split", () => {
   it("rejects unassigned item and mismatched totals", () => {
     expect(() =>
       computeSplit({ method: "itemized", totalCentavos: 1000, items: [{ name: "x", amountCentavos: 1000, assignedTo: [] }] })
-    ).toThrow(/Walang naka-assign/);
+    ).toThrow(/Nobody is assigned/);
     expect(() =>
       computeSplit({ method: "itemized", totalCentavos: 500, items: [{ name: "x", amountCentavos: 1000, assignedTo: ["a"] }] })
     ).toThrow();
@@ -180,7 +180,7 @@ describe("accommodation", () => {
         checkOut: "2026-12-23",
         stays: [{ userId: "a", arrival: "2026-12-20", departure: "2026-12-21" }],
       })
-    ).toThrow(/gabing walang bisita/);
+    ).toThrow(/no guests/);
     expect(() =>
       splitAccommodation({
         totalCentavos: 100000,

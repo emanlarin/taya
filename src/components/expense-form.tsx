@@ -10,13 +10,13 @@ import { Alert, Avatar, Money } from "@/components/ui";
 import { displayName, type Category, type Member } from "@/lib/types";
 
 const METHODS: { id: DraftMethod; label: string; help: string }[] = [
-  { id: "equal", label: "Pantay", help: "Hahatiin nang pantay sa mga kasali." },
-  { id: "unequal", label: "Hindi pantay", help: "Ilagay ang eksaktong halaga ng bawat isa. Dapat tumugma sa total." },
-  { id: "percentage", label: "Porsyento", help: "Ilagay ang % ng bawat isa. Dapat 100% ang kabuuan." },
-  { id: "shares", label: "Shares", help: "Hal. 2 shares ang may-ari ng sasakyan, 1 ang iba." },
-  { id: "itemized", label: "Per item", help: "I-assign ang bawat item sa resibo. Hahatiin ang tax/service ayon sa kinain." },
-  { id: "custom", label: "Custom", help: "May ilang nakatakda ang halaga; ang natitira ay hahatiin nang pantay sa iba." },
-  { id: "accommodation", label: "Per gabi", help: "Para sa Airbnb/hotel: ayon sa bilang ng gabing nanatili ang bawat isa." },
+  { id: "equal", label: "Equal", help: "Split evenly among everyone included." },
+  { id: "unequal", label: "Unequal", help: "Enter each person's exact amount. Must match the total." },
+  { id: "percentage", label: "Percentage", help: "Enter each person's %. Must add up to 100%." },
+  { id: "shares", label: "Shares", help: "e.g. the car owner gets 2 shares, everyone else 1." },
+  { id: "itemized", label: "By item", help: "Assign each receipt item. Tax and service charge are split by what each person ordered." },
+  { id: "custom", label: "Custom", help: "Fix some amounts; the rest is split evenly among the others." },
+  { id: "accommodation", label: "Per night", help: "For Airbnb/hotel: split by how many nights each person stayed." },
 ];
 
 interface Props {
@@ -64,7 +64,7 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
       const r = draftToSplit(effective);
       return { ok: true as const, ...r };
     } catch (e) {
-      return { ok: false as const, error: e instanceof SplitError ? e.message : "Hindi makalkula ang hatian." };
+      return { ok: false as const, error: e instanceof SplitError ? e.message : "Can't compute the split." };
     }
   }, [effective]);
 
@@ -80,12 +80,12 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
     start(async () => {
       let receiptPath = existingReceipt;
       if (file) {
-        if (file.size > 5 * 1024 * 1024) return setServerError("Hanggang 5MB lang ang resibo.");
+        if (file.size > 5 * 1024 * 1024) return setServerError("Receipt must be 5MB or smaller.");
         const sb = createClient();
         const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
         const path = `${groupId}/${crypto.randomUUID()}/${safe}`;
         const up = await sb.storage.from("receipts").upload(path, file, { contentType: file.type });
-        if (up.error) return setServerError("Hindi na-upload ang resibo. Subukan ulit.");
+        if (up.error) return setServerError("Couldn't upload the receipt. Try again.");
         receiptPath = path;
       }
       const res = await saveExpense(groupId, expenseId, effective, receiptPath);
@@ -108,11 +108,11 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
       {/* Basics */}
       <div className="card space-y-4 p-5">
         <div>
-          <label htmlFor="name" className="label">Ano ang gastos?</label>
-          <input id="name" className="field" value={d.name} maxLength={120} required placeholder="Hal. Dinner sa Jollibee" onChange={(e) => set("name", e.target.value)} />
+          <label htmlFor="name" className="label">What's the expense?</label>
+          <input id="name" className="field" value={d.name} maxLength={120} required placeholder="e.g. Dinner at Jollibee" onChange={(e) => set("name", e.target.value)} />
         </div>
         <div>
-          <label htmlFor="amount" className="label">Halaga (₱)</label>
+          <label htmlFor="amount" className="label">Amount (₱)</label>
           <div className="relative">
             <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 font-bold text-charcoal-400" aria-hidden>₱</span>
             <input id="amount" inputMode="decimal" className="field pl-9 text-xl font-bold" value={d.amount} placeholder="0.00" onChange={(e) => set("amount", e.target.value)} />
@@ -120,22 +120,22 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="date" className="label">Petsa</label>
+            <label htmlFor="date" className="label">Date</label>
             <input id="date" type="date" className="field" value={d.date} onChange={(e) => set("date", e.target.value)} />
           </div>
           <div>
-            <label htmlFor="paidBy" className="label">Sino ang nagbayad?</label>
+            <label htmlFor="paidBy" className="label">Who paid?</label>
             <select id="paidBy" className="field" value={d.paidBy} onChange={(e) => set("paidBy", e.target.value)}>
               {members.map((m) => (
                 <option key={m.user_id} value={m.user_id}>
-                  {displayName(m.profile)}{m.user_id === me ? " (ikaw)" : ""}
+                  {displayName(m.profile)}{m.user_id === me ? " (you)" : ""}
                 </option>
               ))}
             </select>
           </div>
         </div>
         <fieldset>
-          <legend className="label">Uri</legend>
+          <legend className="label">Type</legend>
           <div className="flex flex-wrap gap-2">
             {categories.map((c) => (
               <button type="button" key={c.id} aria-pressed={d.categoryId === c.id} onClick={() => set("categoryId", c.id)} className={`chip ${d.categoryId === c.id ? "chip-on" : "chip-off"}`}>
@@ -149,8 +149,8 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
       {/* Split method */}
       <div className="card space-y-4 p-5">
         <div>
-          <h2 className="font-display text-lg font-extrabold text-forest">Paano hahatiin?</h2>
-          <div role="radiogroup" aria-label="Paraan ng paghahati" className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1">
+          <h2 className="font-display text-lg font-extrabold text-forest">How to split?</h2>
+          <div role="radiogroup" aria-label="Split method" className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1">
             {METHODS.map((m) => (
               <button
                 type="button"
@@ -170,10 +170,10 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
         {needsParticipants && (
           <fieldset>
             <div className="mb-2 flex items-center justify-between">
-              <legend className="label !mb-0">Sino ang kasali?</legend>
+              <legend className="label !mb-0">Who's included?</legend>
               <div className="flex gap-1 text-xs font-bold text-forest">
-                <button type="button" className="rounded-full px-2 py-1 hover:bg-forest-50" onClick={() => set("participants", members.map((m) => m.user_id))}>Lahat</button>
-                <button type="button" className="rounded-full px-2 py-1 hover:bg-forest-50" onClick={() => set("participants", [])}>Wala</button>
+                <button type="button" className="rounded-full px-2 py-1 hover:bg-forest-50" onClick={() => set("participants", members.map((m) => m.user_id))}>All</button>
+                <button type="button" className="rounded-full px-2 py-1 hover:bg-forest-50" onClick={() => set("participants", [])}>None</button>
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -201,8 +201,8 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
         )}
         {d.method === "custom" && (
           <div>
-            <PerPerson ids={d.participants} nameOf={nameOf} values={d.fixed} onChange={(v) => set("fixed", v)} prefix="₱" placeholder="Hati sa natira" inputMode="decimal" />
-            <p className="hint">Iwanang blangko ang halaga ng sinumang kasali para hahatiin ang natira.</p>
+            <PerPerson ids={d.participants} nameOf={nameOf} values={d.fixed} onChange={(v) => set("fixed", v)} prefix="₱" placeholder="Splits the rest" inputMode="decimal" />
+            <p className="hint">Leave blank for anyone who should share whatever is left.</p>
           </div>
         )}
 
@@ -211,8 +211,8 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
             {d.items.map((it, idx) => (
               <div key={idx} className="rounded-2xl border border-ivory-300 bg-white p-3">
                 <div className="flex gap-2">
-                  <input aria-label={`Pangalan ng item ${idx + 1}`} className="field" placeholder="Item (hal. Chickenjoy)" value={it.name} onChange={(e) => set("items", d.items.map((x, i) => (i === idx ? { ...x, name: e.target.value } : x)))} />
-                  <input aria-label={`Halaga ng item ${idx + 1}`} inputMode="decimal" className="field !w-28 shrink-0" placeholder="₱0.00" value={it.amount} onChange={(e) => set("items", d.items.map((x, i) => (i === idx ? { ...x, amount: e.target.value } : x)))} />
+                  <input aria-label={`Item ${idx + 1} name`} className="field" placeholder="Item (e.g. Chickenjoy)" value={it.name} onChange={(e) => set("items", d.items.map((x, i) => (i === idx ? { ...x, name: e.target.value } : x)))} />
+                  <input aria-label={`Item ${idx + 1} amount`} inputMode="decimal" className="field !w-28 shrink-0" placeholder="₱0.00" value={it.amount} onChange={(e) => set("items", d.items.map((x, i) => (i === idx ? { ...x, amount: e.target.value } : x)))} />
                 </div>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {members.map((m) => {
@@ -233,19 +233,19 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
                   })}
                   {d.items.length > 1 && (
                     <button type="button" className="ml-auto text-xs font-bold text-terracotta-600" onClick={() => set("items", d.items.filter((_, i) => i !== idx))}>
-                      Alisin
+                      Remove
                     </button>
                   )}
                 </div>
               </div>
             ))}
             <button type="button" className="btn btn-outline w-full" onClick={() => set("items", [...d.items, { name: "", amount: "", assignedTo: [] }])}>
-              + Dagdag na item
+              + Add item
             </button>
             <div>
               <label htmlFor="extra" className="label">Tax / service charge / tip (₱, optional)</label>
-              <input id="extra" inputMode="decimal" className="field" placeholder="Blangko = total minus items" value={d.extra} onChange={(e) => set("extra", e.target.value)} />
-              <p className="hint">Hahatiin ayon sa halaga ng kinain ng bawat isa.</p>
+              <input id="extra" inputMode="decimal" className="field" placeholder="Leave blank = total minus items" value={d.extra} onChange={(e) => set("extra", e.target.value)} />
+              <p className="hint">Split in proportion to what each person ordered.</p>
             </div>
           </div>
         )}
@@ -262,10 +262,10 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
                 <input id="checkout" type="date" className="field" min={d.stay.checkIn} value={d.stay.checkOut} onChange={(e) => set("stay", { ...d.stay, checkOut: e.target.value })} />
               </div>
             </div>
-            <p className="text-sm font-semibold text-forest">{nights > 0 ? `${nights} gabi` : "Piliin ang tamang petsa"}</p>
+            <p className="text-sm font-semibold text-forest">{nights > 0 ? `${nights} night${nights > 1 ? "s" : ""}` : "Pick valid dates"}</p>
 
             <fieldset>
-              <legend className="label">Sino ang tutuloy?</legend>
+              <legend className="label">Who's staying?</legend>
               <div className="flex flex-wrap gap-2">
                 {members.map((m) => {
                   const on = d.participants.includes(m.user_id);
@@ -280,16 +280,16 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
 
             {nights > 0 && d.participants.length > 0 && (
               <div className="space-y-2">
-                <p className="label !mb-0">Dating at alis ng bawat isa</p>
+                <p className="label !mb-0">Arrival and departure per person</p>
                 {d.participants.map((id) => (
                   <div key={id} className="rounded-2xl border border-ivory-300 bg-white p-3">
                     <p className="mb-2 text-sm font-bold">{nameOf(id)}</p>
                     <div className="grid grid-cols-2 gap-2">
-                      <input aria-label={`Dating ni ${nameOf(id)}`} type="date" className="field" min={d.stay.checkIn} max={d.stay.checkOut} value={overrides[id]?.arrival || d.stay.checkIn} onChange={(e) => setOverrides({ ...overrides, [id]: { arrival: e.target.value, departure: overrides[id]?.departure || d.stay.checkOut } })} />
-                      <input aria-label={`Alis ni ${nameOf(id)}`} type="date" className="field" min={d.stay.checkIn} max={d.stay.checkOut} value={overrides[id]?.departure || d.stay.checkOut} onChange={(e) => setOverrides({ ...overrides, [id]: { arrival: overrides[id]?.arrival || d.stay.checkIn, departure: e.target.value } })} />
+                      <input aria-label={`${nameOf(id)} arrival`} type="date" className="field" min={d.stay.checkIn} max={d.stay.checkOut} value={overrides[id]?.arrival || d.stay.checkIn} onChange={(e) => setOverrides({ ...overrides, [id]: { arrival: e.target.value, departure: overrides[id]?.departure || d.stay.checkOut } })} />
+                      <input aria-label={`${nameOf(id)} departure`} type="date" className="field" min={d.stay.checkIn} max={d.stay.checkOut} value={overrides[id]?.departure || d.stay.checkOut} onChange={(e) => setOverrides({ ...overrides, [id]: { arrival: overrides[id]?.arrival || d.stay.checkIn, departure: e.target.value } })} />
                     </div>
                     <div className="mt-2">
-                      <input aria-label={`Nakatakdang kontribusyon ni ${nameOf(id)}`} inputMode="decimal" className="field" placeholder="Nakatakdang bayad (₱, optional — hal. master bedroom)" value={d.stay.fixed[id] ?? ""} onChange={(e) => set("stay", { ...d.stay, fixed: { ...d.stay.fixed, [id]: e.target.value } })} />
+                      <input aria-label={`${nameOf(id)} fixed contribution`} inputMode="decimal" className="field" placeholder="Fixed amount (₱, optional — e.g. master bedroom)" value={d.stay.fixed[id] ?? ""} onChange={(e) => set("stay", { ...d.stay, fixed: { ...d.stay.fixed, [id]: e.target.value } })} />
                     </div>
                   </div>
                 ))}
@@ -301,7 +301,7 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
 
       {/* Live preview */}
       <div className="banig-light rounded-xl2 border border-forest-200 p-5" aria-live="polite">
-        <h2 className="font-display text-lg font-extrabold text-forest">Bahagi ng bawat isa</h2>
+        <h2 className="font-display text-lg font-extrabold text-forest">Everyone's share</h2>
         {preview.ok ? (
           <>
             <ul className="mt-3 divide-y divide-ivory-300 rounded-2xl bg-ivory-50">
@@ -313,23 +313,23 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-xs text-charcoal-400">Kabuuan: <strong>{formatPHP(preview.totalCentavos)}</strong> ✓ tugma sa total</p>
+            <p className="mt-2 text-xs text-charcoal-400">Total: <strong>{formatPHP(preview.totalCentavos)}</strong> ✓ matches the amount</p>
           </>
         ) : (
-          <p className="mt-2 text-sm text-charcoal-400">{d.amount ? preview.error : "Ilagay ang halaga para makita ang hatian."}</p>
+          <p className="mt-2 text-sm text-charcoal-400">{d.amount ? preview.error : "Enter an amount to see the split."}</p>
         )}
       </div>
 
       {/* Notes + receipt */}
       <div className="card space-y-4 p-5">
         <div>
-          <label htmlFor="notes" className="label">Tala (optional)</label>
+          <label htmlFor="notes" className="label">Notes (optional)</label>
           <textarea id="notes" rows={2} maxLength={1000} className="field" value={d.notes} onChange={(e) => set("notes", e.target.value)} />
         </div>
         <div>
-          <label htmlFor="receipt" className="label">Resibo (optional)</label>
+          <label htmlFor="receipt" className="label">Receipt (optional)</label>
           <input id="receipt" type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="block w-full text-sm file:mr-3 file:rounded-full file:border-0 file:bg-forest-50 file:px-4 file:py-2.5 file:font-semibold file:text-forest" />
-          {existingReceipt && !file && <p className="hint">May naka-attach nang resibo. Pumili ng bago para palitan.</p>}
+          {existingReceipt && !file && <p className="hint">A receipt is already attached. Pick a new one to replace it.</p>}
         </div>
       </div>
 
@@ -337,7 +337,7 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
 
       <div className="capiz pb-safe fixed inset-x-0 bottom-[68px] z-30 border-t px-4 py-3 md:static md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
         <button type="submit" disabled={!canSave} className="btn btn-primary w-full md:w-auto">
-          {pending ? "Sine-save…" : expenseId ? "I-save ang pagbabago" : "I-save ang gastos"}
+          {pending ? "Saving…" : expenseId ? "Save changes" : "Save expense"}
         </button>
       </div>
     </form>
@@ -363,7 +363,7 @@ function PerPerson({
   placeholder?: string;
   inputMode?: "decimal" | "numeric";
 }) {
-  if (ids.length === 0) return <p className="text-sm text-charcoal-400">Pumili muna ng kasali.</p>;
+  if (ids.length === 0) return <p className="text-sm text-charcoal-400">Pick who's included first.</p>;
   return (
     <ul className="space-y-2">
       {ids.map((id) => (
@@ -372,7 +372,7 @@ function PerPerson({
           <div className="relative w-40 shrink-0">
             {prefix && <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-charcoal-400" aria-hidden>{prefix}</span>}
             <input
-              aria-label={`Bahagi ni ${nameOf(id)}`}
+              aria-label={`Share for ${nameOf(id)}`}
               inputMode={inputMode}
               className={`field ${prefix ? "pl-8" : ""} ${suffix ? "pr-16" : ""}`}
               placeholder={placeholder}

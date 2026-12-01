@@ -17,6 +17,23 @@ const ICON: Record<string, string> = {
   payment_rejected: "⚠️",
 };
 
+const TITLE: Record<string, string> = {
+  group_invite: "You were invited to a group",
+  expense_added: "New expense",
+  expense_updated: "Expense updated",
+  settlement_reminder: "Payment reminder",
+  payment_marked: "Someone marked a payment — please confirm",
+  payment_confirmed: "Your payment was confirmed",
+  payment_rejected: "Your payment wasn't confirmed",
+};
+
+/** Titles are built from the type so old (Tagalog) rows and new rows look the same. */
+function titleOf(n: Notification): string {
+  const base = TITLE[n.type] ?? n.title;
+  const name = n.title.includes(": ") ? n.title.split(": ").slice(1).join(": ") : "";
+  return name && (n.type === "expense_added" || n.type === "expense_updated") ? `${base}: ${name}` : base;
+}
+
 export default async function Notifications() {
   const sb = createClient();
   const { data } = await sb.from("notifications").select("*").order("created_at", { ascending: false }).limit(50);
@@ -27,17 +44,17 @@ export default async function Notifications() {
     <div className="mx-auto max-w-xl">
       <PageHeader
         title="Alerts"
-        subtitle={unread ? `${unread} bago` : "Wala kang hindi pa nababasa."}
+        subtitle={unread ? `${unread} new` : "You're all caught up."}
         action={
           unread > 0 ? (
             <form action={markAllNotificationsRead}>
-              <button className="btn btn-outline">Markahan lahat</button>
+              <button className="btn btn-outline">Mark all as read</button>
             </form>
           ) : undefined
         }
       />
       {list.length === 0 ? (
-        <EmptyState title="Tahimik pa dito" body="Makikita mo rito ang mga bagong gastos, paalala, at kumpirmasyon ng bayad." />
+        <EmptyState title="Nothing here yet" body="New expenses, reminders and payment confirmations show up here." />
       ) : (
         <ul className="card divide-y divide-ivory-300">
           {list.map((n) => {
@@ -51,13 +68,13 @@ export default async function Notifications() {
                 <Link href={href} className={`flex gap-3 p-4 hover:bg-forest-50/50 ${n.read_at ? "" : "bg-gold-50/60"}`}>
                   <span className="text-xl" aria-hidden>{ICON[n.type] ?? "🔔"}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-bold">{n.title}</span>
+                    <span className="block text-sm font-bold">{titleOf(n)}</span>
                     {n.body && <span className="block text-sm text-charcoal-400">{n.body}</span>}
                     <span className="block text-xs text-charcoal-300">
-                      {new Date(n.created_at).toLocaleString("fil-PH", { dateStyle: "medium", timeStyle: "short" })}
+                      {new Date(n.created_at).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" })}
                     </span>
                   </span>
-                  {!n.read_at && <span className="mt-1.5 h-2.5 w-2.5 rounded-full bg-terracotta" aria-label="Hindi pa nababasa" />}
+                  {!n.read_at && <span className="mt-1.5 h-2.5 w-2.5 rounded-full bg-terracotta" aria-label="Unread" />}
                 </Link>
               </li>
             );

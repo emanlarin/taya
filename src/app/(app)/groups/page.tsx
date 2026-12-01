@@ -5,7 +5,7 @@ import { EmptyState, PageHeader } from "@/components/ui";
 import { JoinForm } from "@/components/join-form";
 import type { Group } from "@/lib/types";
 
-export const metadata = { title: "Mga Grupo" };
+export const metadata = { title: "Groups" };
 export const dynamic = "force-dynamic";
 
 export default async function GroupsPage({ searchParams }: { searchParams: { pick?: string } }) {
@@ -20,12 +20,12 @@ export default async function GroupsPage({ searchParams }: { searchParams: { pic
   return (
     <div>
       <PageHeader
-        title={picking ? "Saang grupo ang gastos?" : "Mga Grupo"}
-        subtitle={picking ? "Pumili ng grupo para madagdagan ng gastos." : "Lahat ng hatian mo, isang lugar."}
-        action={<Link href="/groups/new" className="btn btn-primary">+ Bagong grupo</Link>}
+        title={picking ? "Which group is it for?" : "Groups"}
+        subtitle={picking ? "Pick a group to add an expense to." : "All your splits, one place."}
+        action={<Link href="/groups/new" className="btn btn-primary">+ New group</Link>}
       />
       {groups.length === 0 ? (
-        <EmptyState title="Wala pang grupo" body="Gumawa ng bago, o sumali gamit ang invite code mula sa kaibigan mo." />
+        <EmptyState title="No groups yet" body="Create one, or join with an invite code from a friend." />
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
           {groups.map((g) => (
@@ -47,7 +47,7 @@ export default async function GroupsPage({ searchParams }: { searchParams: { pic
         </ul>
       )}
       <section className="card mt-8 p-5">
-        <h2 className="font-display text-lg font-extrabold text-forest">May invite code ka?</h2>
+        <h2 className="font-display text-lg font-extrabold text-forest">Have an invite code?</h2>
         <JoinForm />
       </section>
     </div>

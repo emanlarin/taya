@@ -49,7 +49,7 @@ export class SplitError extends Error {
 
 function assertTotal(total: number) {
   if (!Number.isInteger(total) || total <= 0) {
-    throw new SplitError("Dapat higit sa ₱0 ang halaga ng gastos.");
+    throw new SplitError("The amount must be more than ₱0.");
   }
 }
 
@@ -71,22 +71,22 @@ export function computeSplit(input: SplitInput): SplitResult {
     switch (input.method) {
       case "equal": {
         const ids = [...new Set(input.participants)];
-        if (ids.length === 0) throw new SplitError("Pumili ng kahit isang kasali.");
+        if (ids.length === 0) throw new SplitError("Pick at least one person.");
         const parts = allocateByWeights(total, ids.map(() => 1));
         return finish(total, ids, parts);
       }
 
       case "unequal": {
         const ids = Object.keys(input.amounts);
-        if (ids.length === 0) throw new SplitError("Pumili ng kahit isang kasali.");
+        if (ids.length === 0) throw new SplitError("Pick at least one person.");
         const vals = ids.map((id) => input.amounts[id]);
         assertInt(vals, "Amounts");
         const diff = total - sum(vals);
         if (diff !== 0) {
           throw new SplitError(
             diff > 0
-              ? `May kulang pang ${diff} centavos para umabot sa total.`
-              : `Sobra ng ${-diff} centavos sa total.`
+              ? `Still ${diff} centavos short of the total.`
+              : `${-diff} centavos over the total.`
           );
         }
         return finish(total, ids, vals);
@@ -94,13 +94,13 @@ export function computeSplit(input: SplitInput): SplitResult {
 
       case "percentage": {
         const ids = Object.keys(input.percents);
-        if (ids.length === 0) throw new SplitError("Pumili ng kahit isang kasali.");
+        if (ids.length === 0) throw new SplitError("Pick at least one person.");
         // percent -> basis points (integers) to avoid float error: 33.33 -> 3333
         const bps = ids.map((id) => Math.round(input.percents[id] * 100));
-        if (bps.some((b) => b < 0)) throw new SplitError("Hindi pwedeng negative ang percentage.");
+        if (bps.some((b) => b < 0)) throw new SplitError("Percentages can't be negative.");
         if (sum(bps) !== 10000) {
           throw new SplitError(
-            `Dapat 100% ang kabuuan. Ngayon: ${(sum(bps) / 100).toFixed(2)}%.`
+            `Must add up to 100%. Now: ${(sum(bps) / 100).toFixed(2)}%.`
           );
         }
         return finish(total, ids, allocateByWeights(total, bps));
@@ -108,7 +108,7 @@ export function computeSplit(input: SplitInput): SplitResult {
 
       case "shares": {
         const ids = Object.keys(input.shares);
-        if (ids.length === 0) throw new SplitError("Pumili ng kahit isang kasali.");
+        if (ids.length === 0) throw new SplitError("Pick at least one person.");
         const w = ids.map((id) => input.shares[id]);
         if (w.some((x) => !(x >= 0))) throw new SplitError("Invalid share count.");
         return finish(total, ids, allocateByWeights(total, w));
@@ -124,9 +124,9 @@ export function computeSplit(input: SplitInput): SplitResult {
         assertInt(fixedVals, "Fixed amounts");
         const remainder = total - sum(fixedVals);
         const rest = [...new Set(input.rest)].filter((id) => !(id in input.fixed));
-        if (remainder < 0) throw new SplitError("Lampas na sa total ang mga nakatakdang halaga.");
+        if (remainder < 0) throw new SplitError("The fixed amounts already exceed the total.");
         if (rest.length === 0 && remainder !== 0) {
-          throw new SplitError(`May natitira pang ${remainder} centavos na walang hahati.`);
+          throw new SplitError(`${remainder} centavos left over with nobody to split it.`);
         }
         const out: SplitResult = {};
         fixedIds.forEach((id, i) => (out[id] = fixedVals[i]));
@@ -145,21 +145,21 @@ export function computeSplit(input: SplitInput): SplitResult {
 
 function computeItemized(input: Extract<SplitInput, { method: "itemized" }>): SplitResult {
   const total = input.totalCentavos;
-  if (input.items.length === 0) throw new SplitError("Magdagdag ng kahit isang item.");
+  if (input.items.length === 0) throw new SplitError("Add at least one item.");
   assertInt(input.items.map((i) => i.amountCentavos), "Item amounts");
 
   const itemsTotal = sum(input.items.map((i) => i.amountCentavos));
   const extra = input.extraCentavos ?? total - itemsTotal;
-  if (extra < 0) throw new SplitError("Lampas sa total ang kabuuan ng mga item.");
+  if (extra < 0) throw new SplitError("Items add up to more than the total.");
   if (itemsTotal + extra !== total) {
-    throw new SplitError("Hindi tugma ang items at extras sa total ng resibo.");
+    throw new SplitError("Items and extras don't match the receipt total.");
   }
 
   const subtotal: Record<string, number> = {};
   input.items.forEach((item, idx) => {
     const ids = [...new Set(item.assignedTo)];
     if (ids.length === 0) {
-      throw new SplitError(`Walang naka-assign sa "${item.name}".`);
+      throw new SplitError(`Nobody is assigned to "${item.name}".`);
     }
     // rotate tie-break by item index so leftover centavos don't always hit the same person
     const parts = allocateByWeights(item.amountCentavos, ids.map(() => 1), idx);

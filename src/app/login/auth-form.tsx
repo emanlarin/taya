@@ -9,7 +9,7 @@ function Submit({ children }: { children: React.ReactNode }) {
   const { pending } = useFormStatus();
   return (
     <button type="submit" disabled={pending} className="btn btn-primary w-full">
-      {pending ? "Sandali lang…" : children}
+      {pending ? "Please wait…" : children}
     </button>
   );
 }
@@ -23,17 +23,17 @@ export function AuthForm({ initialMode, next }: { initialMode: "login" | "signup
   return (
     <div>
       <h1 className="font-display text-3xl font-extrabold text-forest">
-        {mode === "login" ? "Kumusta!" : "Sumali sa Taya"}
+        {mode === "login" ? "Welcome back!" : "Join Taya"}
       </h1>
       <p className="mt-1 text-sm text-charcoal-400">
-        {mode === "login" ? "Mag-login para makita ang mga grupo mo." : "Libre. Ilang segundo lang."}
+        {mode === "login" ? "Log in to see your groups." : "Free. Takes a few seconds."}
       </p>
 
       <form action={mode === "login" ? loginAction : signupAction} className="mt-6 space-y-4">
         <input type="hidden" name="next" value={next} />
         {mode === "signup" && (
           <div>
-            <label htmlFor="full_name" className="label">Pangalan</label>
+            <label htmlFor="full_name" className="label">Name</label>
             <input id="full_name" name="full_name" required autoComplete="name" className="field" placeholder="Juan Dela Cruz" />
           </div>
         )}
@@ -52,17 +52,17 @@ export function AuthForm({ initialMode, next }: { initialMode: "login" | "signup
             autoComplete={mode === "login" ? "current-password" : "new-password"}
             className="field"
           />
-          {mode === "signup" && <p className="hint">Hindi bababa sa 8 characters.</p>}
+          {mode === "signup" && <p className="hint">At least 8 characters.</p>}
         </div>
         {state.error && <Alert tone="error">{state.error}</Alert>}
         {state.ok && <Alert tone="ok">{state.ok}</Alert>}
-        <Submit>{mode === "login" ? "Mag-login" : "Gumawa ng account"}</Submit>
+        <Submit>{mode === "login" ? "Log in" : "Create account"}</Submit>
       </form>
 
       <p className="mt-6 text-center text-sm text-charcoal-400">
-        {mode === "login" ? "Wala pang account?" : "May account ka na?"}{" "}
+        {mode === "login" ? "No account yet?" : "Already have an account?"}{" "}
         <button type="button" onClick={() => setMode(mode === "login" ? "signup" : "login")} className="font-bold text-forest underline-offset-2 hover:underline">
-          {mode === "login" ? "Mag-sign up" : "Mag-login"}
+          {mode === "login" ? "Sign up" : "Log in"}
         </button>
       </p>
     </div>

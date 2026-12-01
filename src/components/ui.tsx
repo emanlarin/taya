@@ -4,20 +4,13 @@ import { formatPHP } from "@/lib/engine";
 import { displayName, type Profile } from "@/lib/types";
 import { site } from "@/lib/site";
 
-/** Taya mark: a tiny woven square (hatian = shared weave) + wordmark. */
+/** Taya logo: the coin-flip hand icon (public/logo.png) + wordmark. */
 export function Logo({ size = "md", light = false }: { size?: "md" | "lg"; light?: boolean }) {
-  const s = size === "lg" ? 40 : 30;
+  const s = size === "lg" ? 60 : 46;
   return (
     <span className="inline-flex items-center gap-2.5">
-      <svg width={s} height={s} viewBox="0 0 32 32" aria-hidden>
-        <rect width="32" height="32" rx="9" fill={light ? "#FAF6EC" : "#1F4D3A"} />
-        <g fill={light ? "#1F4D3A" : "#FAF6EC"}>
-          <rect x="6" y="6" width="8" height="8" rx="2" />
-          <rect x="18" y="18" width="8" height="8" rx="2" />
-        </g>
-        <rect x="18" y="6" width="8" height="8" rx="2" fill="#E3B341" />
-        <rect x="6" y="18" width="8" height="8" rx="2" fill="#C4553A" />
-      </svg>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/logo.png" alt="" width={s} height={s} className="rounded-[24%] ring-1 ring-forest/15 shadow-card" style={{ width: s, height: s }} />
       <span className={`font-display font-extrabold tracking-tight ${size === "lg" ? "text-3xl" : "text-2xl"} ${light ? "text-ivory" : "text-forest"}`}>
         taya
       </span>
@@ -117,7 +110,7 @@ export function Credit({ className = "" }: { className?: string }) {
   );
   return (
     <p className={`text-sm text-charcoal-400 ${className}`}>
-      Ginawa ni {name} sa Pilipinas 🇵🇭
+      Made by {name} in the Philippines 🇵🇭
     </p>
   );
 }

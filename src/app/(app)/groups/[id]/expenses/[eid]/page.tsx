@@ -6,17 +6,17 @@ import { Avatar, BackLink, Money } from "@/components/ui";
 import { displayName } from "@/lib/types";
 import { DeleteExpenseButton } from "./delete-button";
 
-export const metadata = { title: "Gastos" };
+export const metadata = { title: "Expense" };
 export const dynamic = "force-dynamic";
 
 const METHOD_LABEL: Record<string, string> = {
-  equal: "Pantay-pantay",
-  unequal: "Hindi pantay",
-  percentage: "Porsyento",
+  equal: "Equal",
+  unequal: "Unequal",
+  percentage: "Percentage",
   shares: "Shares",
-  itemized: "Per item",
+  itemized: "By item",
   custom: "Custom",
-  accommodation: "Per gabi",
+  accommodation: "Per night",
 };
 
 export default async function ExpensePage({ params }: { params: { id: string; eid: string } }) {
@@ -47,23 +47,23 @@ export default async function ExpensePage({ params }: { params: { id: string; ei
       <div className="card overflow-hidden">
         <div className="inabel-band" />
         <div className="p-5 sm:p-6">
-          <p className="text-sm font-semibold text-charcoal-400">{cat ? `${cat.emoji} ${cat.label}` : "Gastos"}</p>
+          <p className="text-sm font-semibold text-charcoal-400">{cat ? `${cat.emoji} ${cat.label}` : "Expense"}</p>
           <h1 className="mt-1 font-display text-2xl font-extrabold text-forest">{e.name}</h1>
           <p className="mt-2 font-display text-4xl font-extrabold"><Money centavos={e.amount_centavos} /></p>
           <p className="mt-2 text-sm text-charcoal-400">
-            {new Date(e.expense_date + "T00:00").toLocaleDateString("fil-PH", { dateStyle: "long" })} · binayaran ni{" "}
-            <strong>{e.paid_by === me ? "ikaw" : displayName(prof(e.paid_by))}</strong> · {METHOD_LABEL[e.split_method] ?? e.split_method}
+            {new Date(e.expense_date + "T00:00").toLocaleDateString("en-PH", { dateStyle: "long" })} · paid by{" "}
+            <strong>{e.paid_by === me ? "you" : displayName(prof(e.paid_by))}</strong> · {METHOD_LABEL[e.split_method] ?? e.split_method}
           </p>
           {e.notes && <p className="mt-4 rounded-2xl bg-ivory-200 p-3 text-sm">{e.notes}</p>}
         </div>
       </div>
 
-      <h2 className="mb-3 mt-8 font-display text-lg font-extrabold text-forest">Bahagi ng bawat isa</h2>
+      <h2 className="mb-3 mt-8 font-display text-lg font-extrabold text-forest">Everyone's share</h2>
       <ul className="card divide-y divide-ivory-300">
         {e.splits.map((s) => (
           <li key={s.user_id} className="flex items-center gap-3 p-4">
             <Avatar profile={prof(s.user_id)} size={36} />
-            <span className="flex-1 text-sm font-bold">{s.user_id === me ? "Ikaw" : displayName(prof(s.user_id))}</span>
+            <span className="flex-1 text-sm font-bold">{s.user_id === me ? "You" : displayName(prof(s.user_id))}</span>
             <Money centavos={s.share_centavos} className="font-bold" />
           </li>
         ))}
@@ -71,13 +71,13 @@ export default async function ExpensePage({ params }: { params: { id: string; ei
 
       {receiptUrl && (
         <a href={receiptUrl} target="_blank" rel="noopener noreferrer" className="btn btn-outline mt-6 w-full">
-          Tingnan ang resibo
+          View receipt
         </a>
       )}
 
       {canEdit && (
         <div className="mt-6 flex gap-3">
-          <Link href={`/groups/${params.id}/expenses/${e.id}/edit`} className="btn btn-outline flex-1">I-edit</Link>
+          <Link href={`/groups/${params.id}/expenses/${e.id}/edit`} className="btn btn-outline flex-1">Edit</Link>
           <DeleteExpenseButton groupId={params.id} expenseId={e.id} />
         </div>
       )}

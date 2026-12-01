@@ -76,44 +76,44 @@ export default async function Dashboard() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-medium text-charcoal-400">Mabuhay,</p>
+          <p className="text-sm font-medium text-charcoal-400">Hi,</p>
           <h1 className="font-display text-3xl font-extrabold tracking-tight text-forest sm:text-4xl">
             {displayName(profile as Profile)}!
           </h1>
         </div>
         <div className="flex gap-2">
-          <Link href="/groups/new" className="btn btn-outline">+ Bagong grupo</Link>
-          {groups.length > 0 && <Link href="/groups?pick=expense" className="btn btn-accent">+ Gastos</Link>}
+          <Link href="/groups/new" className="btn btn-outline">+ New group</Link>
+          {groups.length > 0 && <Link href="/groups?pick=expense" className="btn btn-accent">+ Expense</Link>}
         </div>
       </div>
 
       {/* Totals */}
-      <section className="grid grid-cols-2 gap-3 sm:gap-4" aria-label="Buod ng utang">
+      <section className="grid grid-cols-2 gap-3 sm:gap-4" aria-label="Debt summary">
         <div className="banig rounded-xl2 p-5 text-ivory shadow-lift">
-          <p className="text-xs font-semibold uppercase tracking-wider text-gold-300">Utang sa iyo</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-gold-300">Owed to you</p>
           <p className="mt-2 font-display text-2xl font-extrabold sm:text-4xl"><Money centavos={owedToMe} /></p>
         </div>
         <div className="card p-5">
-          <p className="text-xs font-semibold uppercase tracking-wider text-terracotta-500">Utang mo</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-terracotta-500">You owe</p>
           <p className="mt-2 font-display text-2xl font-extrabold text-terracotta-600 sm:text-4xl"><Money centavos={iOwe} /></p>
         </div>
       </section>
 
       {pendingForMe.length > 0 && (
         <div className="rounded-xl2 border border-gold-300 bg-gold-50 p-4 text-sm">
-          <strong className="text-gold-700">{pendingForMe.length} bayad</strong> ang naghihintay ng confirmation mo.{" "}
-          <Link href={`/groups/${pendingForMe[0].group_id}?tab=balances`} className="font-bold text-forest underline">Tingnan</Link>
+          <strong className="text-gold-700">{pendingForMe.length} payment{pendingForMe.length > 1 ? "s" : ""}</strong> waiting for your confirmation.{" "}
+          <Link href={`/groups/${pendingForMe[0].group_id}?tab=balances`} className="font-bold text-forest underline">View</Link>
         </div>
       )}
 
       {/* Groups */}
       <section>
-        <h2 className="mb-3 font-display text-xl font-extrabold text-forest">Mga aktibong grupo</h2>
+        <h2 className="mb-3 font-display text-xl font-extrabold text-forest">Active groups</h2>
         {groups.length === 0 ? (
           <EmptyState
-            title="Wala ka pang grupo"
-            body="Gumawa ng grupo para sa susunod ninyong kainan, biyahe, o gastusin sa bahay — tapos i-invite ang kasama mo."
-            action={<Link href="/groups/new" className="btn btn-primary">Gumawa ng unang grupo</Link>}
+            title="No groups yet"
+            body="Create a group for your next dinner, trip, or house expenses — then invite your friends."
+            action={<Link href="/groups/new" className="btn btn-primary">Create your first group</Link>}
           />
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2">
@@ -126,12 +126,12 @@ export default async function Dashboard() {
                     <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-forest-50 text-2xl" aria-hidden>{c?.emoji ?? "👥"}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-bold">{g.name}</span>
-                      <span className="block text-xs text-charcoal-400">{c?.label ?? "Grupo"}</span>
+                      <span className="block text-xs text-charcoal-400">{c?.label ?? "Group"}</span>
                     </span>
                     <span className="text-right text-sm">
-                      {net === 0 ? <span className="text-charcoal-400">Okay na</span> : (
+                      {net === 0 ? <span className="text-charcoal-400">All settled</span> : (
                         <>
-                          <span className="block text-[11px] text-charcoal-400">{net > 0 ? "Utang sa iyo" : "Utang mo"}</span>
+                          <span className="block text-[11px] text-charcoal-400">{net > 0 ? "Owed to you" : "You owe"}</span>
                           <Money centavos={Math.abs(net)} className={`font-bold ${net > 0 ? "text-forest" : "text-terracotta-600"}`} />
                         </>
                       )}
@@ -146,9 +146,9 @@ export default async function Dashboard() {
 
       <div className="grid gap-8 lg:grid-cols-2">
         <section>
-          <h2 className="mb-3 font-display text-xl font-extrabold text-forest">Kamakailang gastos</h2>
+          <h2 className="mb-3 font-display text-xl font-extrabold text-forest">Recent expenses</h2>
           {recentExpenses.length === 0 ? (
-            <p className="card p-5 text-sm text-charcoal-400">Wala pang naidagdag na gastos.</p>
+            <p className="card p-5 text-sm text-charcoal-400">No expenses yet.</p>
           ) : (
             <ul className="card divide-y divide-ivory-300">
               {recentExpenses.map((x) => {
@@ -160,12 +160,12 @@ export default async function Dashboard() {
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-bold">{x.name}</span>
                         <span className="block truncate text-xs text-charcoal-400">
-                          {groupName(x.group_id)} · binayaran ni {x.paid_by === me ? "ikaw" : displayName(names.get(x.paid_by))}
+                          {groupName(x.group_id)} · paid by {x.paid_by === me ? "you" : displayName(names.get(x.paid_by))}
                         </span>
                       </span>
                       <span className="text-right">
                         <Money centavos={x.amount_centavos} className="block text-sm font-bold" />
-                        <span className="block text-xs text-charcoal-400">bahagi mo: <Money centavos={myShare} /></span>
+                        <span className="block text-xs text-charcoal-400">your share: <Money centavos={myShare} /></span>
                       </span>
                     </Link>
                   </li>
@@ -176,16 +176,16 @@ export default async function Dashboard() {
         </section>
 
         <section>
-          <h2 className="mb-3 font-display text-xl font-extrabold text-forest">Kamakailang bayad</h2>
+          <h2 className="mb-3 font-display text-xl font-extrabold text-forest">Recent payments</h2>
           {recentSettlements.length === 0 ? (
-            <p className="card p-5 text-sm text-charcoal-400">Wala pang nakumpirmang bayad.</p>
+            <p className="card p-5 text-sm text-charcoal-400">No confirmed payments yet.</p>
           ) : (
             <ul className="card divide-y divide-ivory-300">
               {recentSettlements.map((s) => (
                 <li key={s.id} className="flex items-center gap-3 p-4">
                   <Avatar profile={names.get(s.from_user)} size={32} />
                   <span className="min-w-0 flex-1 text-sm">
-                    <strong>{s.from_user === me ? "Ikaw" : displayName(names.get(s.from_user))}</strong> → <strong>{s.to_user === me ? "ikaw" : displayName(names.get(s.to_user))}</strong>
+                    <strong>{s.from_user === me ? "You" : displayName(names.get(s.from_user))}</strong> → <strong>{s.to_user === me ? "you" : displayName(names.get(s.to_user))}</strong>
                     <span className="block text-xs text-charcoal-400">{groupName(s.group_id)}</span>
                   </span>
                   <Money centavos={s.amount_centavos} className="text-sm font-bold" />

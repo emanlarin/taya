@@ -30,7 +30,7 @@ export default async function Settings() {
         }}
       />
       <form action={signOut} className="mt-6">
-        <button className="btn btn-danger w-full">Mag-logout</button>
+        <button className="btn btn-danger w-full">Log out</button>
       </form>
       <Credit className="mt-8 text-center" />
     </div>

@@ -58,7 +58,7 @@ function parseOptional(v: string | undefined): number | null {
 /** Throws SplitError with a friendly message if the draft is not valid. */
 export function draftToSplit(d: ExpenseDraft): DraftResult {
   try {
-    if (!d.amount.trim()) throw new SplitError("Ilagay ang halaga ng gastos.");
+    if (!d.amount.trim()) throw new SplitError("Enter the expense amount.");
     const total = toCentavos(d.amount);
     const ids = [...new Set(d.participants)];
 

@@ -8,7 +8,7 @@ function Btn() {
   const { pending } = useFormStatus();
   return (
     <button className="btn btn-primary shrink-0" disabled={pending}>
-      {pending ? "Sandali…" : "Sumali"}
+      {pending ? "Please wait…" : "Join"}
     </button>
   );
 }
@@ -19,7 +19,7 @@ export function JoinForm({ defaultCode = "" }: { defaultCode?: string }) {
     <form action={action} className="mt-3 space-y-3">
       <div className="flex gap-2">
         <label htmlFor="code" className="sr-only">Invite code</label>
-        <input id="code" name="code" defaultValue={defaultCode} placeholder="Hal. 7F3A9C21" autoCapitalize="characters" className="field uppercase tracking-widest" required />
+        <input id="code" name="code" defaultValue={defaultCode} placeholder="e.g. 7F3A9C21" autoCapitalize="characters" className="field uppercase tracking-widest" required />
         <Btn />
       </div>
       {state.error && <Alert tone="error">{state.error}</Alert>}

@@ -10,12 +10,12 @@ export function DeleteExpenseButton({ groupId, expenseId }: { groupId: string; e
       className="btn btn-danger flex-1"
       disabled={pending}
       onClick={() => {
-        if (confirm("Burahin ang gastos na ito? Maaapektuhan ang balanse ng lahat at hindi na ito mababawi.")) {
+        if (confirm("Delete this expense? Everyone's balance will change and it can't be undone.")) {
           start(() => deleteExpense(groupId, expenseId));
         }
       }}
     >
-      {pending ? "Binubura…" : "Burahin"}
+      {pending ? "Deleting…" : "Burahin"}
     </button>
   );
 }

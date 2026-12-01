@@ -5,7 +5,7 @@ import { draftFromExpense } from "@/lib/expense-draft";
 import { ExpenseForm } from "@/components/expense-form";
 import { BackLink, PageHeader } from "@/components/ui";
 
-export const metadata = { title: "I-edit ang gastos" };
+export const metadata = { title: "Edit expense" };
 export const dynamic = "force-dynamic";
 
 export default async function EditExpense({ params }: { params: { id: string; eid: string } }) {
@@ -20,8 +20,8 @@ export default async function EditExpense({ params }: { params: { id: string; ei
 
   return (
     <div className="mx-auto max-w-xl">
-      <BackLink href={`/groups/${params.id}/expenses/${e.id}`}>Bumalik</BackLink>
-      <PageHeader title="I-edit ang gastos" subtitle="Aabisuhan ang mga kasapi kapag nagbago ito." />
+      <BackLink href={`/groups/${params.id}/expenses/${e.id}`}>Back</BackLink>
+      <PageHeader title="Edit expense" subtitle="Group members will be notified of the change." />
       <ExpenseForm
         groupId={params.id}
         expenseId={e.id}
