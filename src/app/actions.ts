@@ -201,13 +201,28 @@ export async function markPaid(
   toUser: string,
   amountCentavos: number,
   method: string
-) {
+): Promise<ActionState> {
   const sb = createClient();
   const {
     data: { user },
   } = await sb.auth.getUser();
   if (!user) redirect("/login");
-  await sb.from("settlements").insert({
+  if (!Number.isInteger(amountCentavos) || amountCentavos <= 0) return { error: "Invalid amount." };
+
+  // Don't allow two open claims for the same person (avoids double counting once confirmed).
+  const { data: existing } = await sb
+    .from("settlements")
+    .select("id")
+    .eq("group_id", groupId)
+    .eq("from_user", user.id)
+    .eq("to_user", toUser)
+    .eq("status", "pending")
+    .limit(1);
+  if (existing && existing.length > 0) {
+    return { error: "You already marked this as paid. Waiting for them to confirm." };
+  }
+
+  const { error } = await sb.from("settlements").insert({
     group_id: groupId,
     from_user: user.id,
     to_user: toUser,
@@ -216,24 +231,41 @@ export async function markPaid(
     created_by: user.id,
     status: "pending",
   });
+  if (error) return { error: "Couldn't mark it as paid. Try again." };
   revalidatePath(`/groups/${groupId}`);
+  revalidatePath("/dashboard");
+  return { ok: "Marked as paid" };
 }
 
-export async function respondSettlement(groupId: string, settlementId: string, accept: boolean) {
+/** Receiver confirms (or rejects) a payment claim. Only then do balances change. */
+export async function respondSettlement(groupId: string, settlementId: string, accept: boolean): Promise<ActionState> {
   const sb = createClient();
-  await sb
+  const { data, error } = await sb
     .from("settlements")
     .update({ status: accept ? "confirmed" : "rejected" })
     .eq("id", settlementId)
-    .eq("status", "pending");
+    .eq("status", "pending")
+    .select("id");
+  if (error || !data || data.length === 0) {
+    return { error: "Couldn't update this payment. It may already be handled." };
+  }
   revalidatePath(`/groups/${groupId}`);
   revalidatePath("/dashboard");
+  return { ok: accept ? "confirmed" : "rejected" };
 }
 
-export async function cancelSettlement(groupId: string, settlementId: string) {
+export async function cancelSettlement(groupId: string, settlementId: string): Promise<ActionState> {
   const sb = createClient();
-  await sb.from("settlements").delete().eq("id", settlementId).eq("status", "pending");
+  const { data, error } = await sb
+    .from("settlements")
+    .delete()
+    .eq("id", settlementId)
+    .eq("status", "pending")
+    .select("id");
+  if (error || !data || data.length === 0) return { error: "Couldn't cancel. It may already be confirmed." };
   revalidatePath(`/groups/${groupId}`);
+  revalidatePath("/dashboard");
+  return { ok: "Cancelled" };
 }
 
 export async function sendReminder(groupId: string, toUser: string, amountCentavos: number): Promise<ActionState> {

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { computeNetBalances } from "@/lib/engine";
+import { computeNetBalances, simplifyDebts, formatPHP } from "@/lib/engine";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { Avatar, EmptyState, Money } from "@/components/ui";
 import { displayName, type Category, type Expense, type Group, type Profile, type Settlement } from "@/lib/types";
 import { getCategories } from "@/lib/data";
@@ -48,6 +49,7 @@ export default async function Dashboard() {
   let owedToMe = 0;
   let iOwe = 0;
   const groupNet = new Map<string, number>();
+  const unpaidMine: { groupId: string; amount: number }[] = []; // my payments nobody has marked yet
   for (const g of groups) {
     const ge = expenses.filter((x) => x.group_id === g.id);
     const gs = settlements.filter((x) => x.group_id === g.id);
@@ -62,6 +64,10 @@ export default async function Dashboard() {
     );
     const mine = net[me] ?? 0;
     groupNet.set(g.id, mine);
+    for (const t of simplifyDebts(net)) {
+      const claimed = gs.some((x) => x.status === "pending" && x.from_user === t.from && x.to_user === t.to);
+      if (t.from === me && !claimed) unpaidMine.push({ groupId: g.id, amount: t.amountCentavos });
+    }
     if (mine > 0) owedToMe += mine;
     else iOwe += -mine;
   }
@@ -74,6 +80,7 @@ export default async function Dashboard() {
 
   return (
     <div className="space-y-8">
+      <AutoRefresh seconds={40} />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-sm font-medium text-charcoal-400">Hi,</p>
@@ -98,6 +105,16 @@ export default async function Dashboard() {
           <p className="mt-2 font-display text-2xl font-extrabold text-terracotta-600 sm:text-4xl"><Money centavos={iOwe} /></p>
         </div>
       </section>
+
+      {unpaidMine.length > 0 && (
+        <div className="anim-pop rounded-xl2 border border-terracotta-200 bg-terracotta-50 p-4 text-sm">
+          <strong className="text-terracotta-600">
+            You have {unpaidMine.length} unpaid payment{unpaidMine.length > 1 ? "s" : ""}
+          </strong>{" "}
+          ({formatPHP(unpaidMine.reduce((a, x) => a + x.amount, 0))}).{" "}
+          <Link href={`/groups/${unpaidMine[0].groupId}?tab=balances`} className="font-bold text-forest underline">Pay now</Link>
+        </div>
+      )}
 
       {pendingForMe.length > 0 && (
         <div className="rounded-xl2 border border-gold-300 bg-gold-50 p-4 text-sm">
