@@ -114,3 +114,38 @@ export function Credit({ className = "" }: { className?: string }) {
     </p>
   );
 }
+
+export type PayStatus = "unpaid" | "waiting" | "paid";
+
+/** Unpaid → Waiting for confirmation → Paid. Colour is never the only signal (dot + text). */
+export function StatusChip({ status }: { status: PayStatus }) {
+  const map = {
+    unpaid: { label: "Unpaid", cls: "bg-terracotta-50 text-terracotta-600", dot: "bg-terracotta" },
+    waiting: { label: "Waiting for confirmation", cls: "bg-gold-50 text-gold-700", dot: "bg-gold animate-pulse" },
+    paid: { label: "Paid ✓", cls: "bg-forest-50 text-forest", dot: "bg-forest" },
+  }[status];
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${map.cls}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${map.dot}`} aria-hidden />
+      {map.label}
+    </span>
+  );
+}
+
+export function ProgressBar({ value, label }: { value: number; label: string }) {
+  const pct = Math.max(0, Math.min(100, Math.round(value)));
+  return (
+    <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={label} className="h-2.5 w-full overflow-hidden rounded-full bg-ivory-300">
+      <div className="h-full rounded-full bg-forest transition-[width] duration-700 ease-out" style={{ width: `${pct}%` }} />
+    </div>
+  );
+}
+
+export function timeAgo(iso: string): string {
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  const d = Math.floor(s / 86400);
+  return `${d} day${d > 1 ? "s" : ""} ago`;
+}

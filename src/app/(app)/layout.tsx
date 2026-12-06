@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
+import { UiProvider } from "@/components/feedback";
 import { createClient } from "@/lib/supabase/server";
 import type { Profile } from "@/lib/types";
 
@@ -16,8 +17,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   ]);
 
   return (
-    <AppShell profile={(profile as Profile) ?? null} unread={count ?? 0}>
-      {children}
-    </AppShell>
+    <UiProvider>
+      <AppShell profile={(profile as Profile) ?? null} unread={count ?? 0}>
+        {children}
+      </AppShell>
+    </UiProvider>
   );
 }

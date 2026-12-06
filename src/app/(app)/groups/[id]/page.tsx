@@ -3,9 +3,10 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getCategories, getGroupBundle } from "@/lib/data";
 import { computeNetBalances, simplifyDebts, formatPHP } from "@/lib/engine";
-import { Avatar, BackLink, EmptyState, Money } from "@/components/ui";
+import { Avatar, BackLink, EmptyState, Money, ProgressBar, StatusChip, timeAgo } from "@/components/ui";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { displayName } from "@/lib/types";
-import { InvitePanel, MemberActions, PayButton, PendingActions, ReminderButton } from "./group-client";
+import { InvitePanel, MemberActions, PayButton, PaymentWatcher, PendingActions, ReminderButton, SettledCelebration, type ClaimInfo } from "./group-client";
 
 export const dynamic = "force-dynamic";
 
@@ -59,7 +60,28 @@ export default async function GroupPage({
   const totalSpent = expenses.reduce((a, e) => a + e.amount_centavos, 0);
   const pending = settlements.filter((s) => s.status === "pending");
   const history = settlements.filter((s) => s.status !== "pending");
-  const hasPendingFor = (from: string, to: string) => pending.some((s) => s.from_user === from && s.to_user === to);
+  const pendingClaim = (from: string, to: string) => pending.find((s) => s.from_user === from && s.to_user === to);
+  const confirmedSettlements = settlements.filter((s) => s.status === "confirmed");
+  const unpaidTransfers = transfers.filter((t) => !pendingClaim(t.from, t.to));
+  const waitingCount = pending.length;
+  const orphanPending = pending.filter((s) => !transfers.some((t) => t.from === s.from_user && t.to === s.to_user));
+  const totalOwed = transfers.reduce((a, t) => a + t.amountCentavos, 0);
+  const settledAmount = confirmedSettlements.reduce((a, s) => a + s.amount_centavos, 0);
+  const progressPct = totalOwed + settledAmount > 0 ? (settledAmount / (totalOwed + settledAmount)) * 100 : 0;
+  // people involved in my payments first, then largest amounts
+  const sortedTransfers = [...transfers].sort(
+    (a, b) =>
+      Number(b.from === me || b.to === me) - Number(a.from === me || a.to === me) || b.amountCentavos - a.amountCentavos
+  );
+  const claims: ClaimInfo[] = settlements.map((s) => ({
+    id: s.id,
+    status: s.status,
+    fromId: s.from_user,
+    toId: s.to_user,
+    fromName: displayName(profileOf(s.from_user)),
+    toName: displayName(profileOf(s.to_user)),
+    amountCentavos: s.amount_centavos,
+  }));
 
   const tabs: { id: Tab; label: string }[] = [
     { id: "expenses", label: "Expenses" },
@@ -69,6 +91,9 @@ export default async function GroupPage({
 
   return (
     <div>
+      <AutoRefresh />
+      <PaymentWatcher claims={claims} me={me} />
+      {transfers.length === 0 && confirmedSettlements.length > 0 && <SettledCelebration groupId={group.id} settledCount={confirmedSettlements.length} />}
       <BackLink href="/groups">Groups</BackLink>
 
       <header className="banig mb-6 rounded-xl3 p-5 text-ivory shadow-lift sm:p-7">
@@ -152,52 +177,89 @@ export default async function GroupPage({
 
       {tab === "balances" && (
         <section aria-label="Balances and payments" className="space-y-8">
-          {pending.length > 0 && (
-            <div>
-              <h2 className="mb-3 font-display text-lg font-extrabold text-forest">Waiting for confirmation</h2>
+          {/* Progress summary: makes "nobody has paid yet" visible */}
+          {(totalOwed > 0 || settledAmount > 0) && (
+            <div className="card p-5">
+              <div className="grid grid-cols-3 gap-3 text-center">
+                <Stat label="Unpaid" value={unpaidTransfers.length} tone="terracotta" />
+                <Stat label="Waiting" value={waitingCount} tone="gold" />
+                <Stat label="Paid" value={confirmedSettlements.length} tone="forest" />
+              </div>
+              <div className="mt-4">
+                <ProgressBar value={progressPct} label="Settled so far" />
+                <p className="mt-2 text-xs text-charcoal-400">
+                  <strong className="text-forest"><Money centavos={settledAmount} /></strong> paid ·{" "}
+                  <strong className="text-terracotta-600"><Money centavos={totalOwed} /></strong> still to go
+                </p>
+              </div>
+            </div>
+          )}
+
+          <div>
+            <h2 className="mb-3 font-display text-lg font-extrabold text-forest">Who&apos;s the taya?</h2>
+            {transfers.length === 0 ? (
+              <div className="banig-light anim-pop rounded-xl2 border border-forest-200 px-6 py-10 text-center">
+                <p className="font-display text-2xl font-extrabold text-forest">All settled 🎉</p>
+                <p className="mx-auto mt-1 max-w-sm text-sm text-charcoal-400">
+                  {expenses.length === 0 ? "Add an expense to get started." : "Everyone is even in this group. Walang utang!"}
+                </p>
+              </div>
+            ) : (
               <ul className="card divide-y divide-ivory-300">
-                {pending.map((s) => (
+                {sortedTransfers.map((t) => {
+                  const claim = pendingClaim(t.from, t.to);
+                  const mine = t.from === me || t.to === me;
+                  return (
+                    <li key={`${t.from}-${t.to}`} className={`flex flex-wrap items-center gap-3 p-4 ${mine ? "bg-gold-50/40" : ""}`}>
+                      <Avatar profile={profileOf(t.from)} size={40} />
+                      <span className="min-w-0 flex-1 text-sm">
+                        <strong>{nameOf(t.from)}</strong> {t.from === me ? "pay" : "pays"} <strong>{nameOf(t.to)}</strong>
+                        <span className="mt-0.5 block text-xl font-extrabold text-terracotta-600"><Money centavos={t.amountCentavos} /></span>
+                        <span className="mt-1.5 flex flex-wrap items-center gap-2">
+                          <StatusChip status={claim ? "waiting" : "unpaid"} />
+                          {claim && (
+                            <span className="text-xs text-charcoal-400">
+                              marked {timeAgo(claim.created_at)}{claim.method ? ` · ${claim.method}` : ""}
+                            </span>
+                          )}
+                        </span>
+                      </span>
+
+                      {claim ? (
+                        <PendingActions groupId={group.id} settlementId={claim.id} isReceiver={claim.to_user === me} isCreator={claim.created_by === me} />
+                      ) : t.from === me ? (
+                        <PayButton groupId={group.id} to={t.to} toName={displayName(profileOf(t.to))} amountCentavos={t.amountCentavos} />
+                      ) : t.to === me ? (
+                        <ReminderButton groupId={group.id} to={t.from} toName={displayName(profileOf(t.from))} amountCentavos={t.amountCentavos} />
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <p className="hint">Fewest payments needed to settle everyone. A payment only counts after the receiver confirms it.</p>
+          </div>
+
+          {orphanPending.length > 0 && (
+            <div>
+              <h2 className="mb-3 font-display text-lg font-extrabold text-forest">Other payments waiting for confirmation</h2>
+              <ul className="card divide-y divide-ivory-300">
+                {orphanPending.map((s) => (
                   <li key={s.id} className="flex flex-wrap items-center gap-3 p-4">
                     <span className="min-w-0 flex-1 text-sm">
                       <strong>{nameOf(s.from_user)}</strong> says they paid <strong>{nameOf(s.to_user)}</strong>{" "}
                       <Money centavos={s.amount_centavos} className="font-bold" />
-                      {s.method && <span className="text-charcoal-400"> via {s.method}</span>}
+                      <span className="mt-1.5 block"><StatusChip status="waiting" /></span>
                     </span>
                     <PendingActions groupId={group.id} settlementId={s.id} isReceiver={s.to_user === me} isCreator={s.created_by === me} />
                   </li>
                 ))}
               </ul>
-              <p className="hint">These don&apos;t count until the receiver confirms.</p>
             </div>
           )}
 
           <div>
-            <h2 className="mb-3 font-display text-lg font-extrabold text-forest">Sino ang taya?</h2>
-            {transfers.length === 0 ? (
-              <EmptyState title="All settled 🎉" body="Everyone is even in this group." />
-            ) : (
-              <ul className="card divide-y divide-ivory-300">
-                {transfers.map((t) => (
-                  <li key={`${t.from}-${t.to}`} className="flex flex-wrap items-center gap-3 p-4">
-                    <Avatar profile={profileOf(t.from)} size={36} />
-                    <span className="min-w-0 flex-1 text-sm">
-                      <strong>{nameOf(t.from)}</strong> pays <strong>{nameOf(t.to)}</strong>
-                      <span className="block"><Money centavos={t.amountCentavos} className="text-lg font-extrabold text-terracotta-600" /></span>
-                    </span>
-                    {t.from === me && !hasPendingFor(t.from, t.to) && (
-                      <PayButton groupId={group.id} to={t.to} toName={displayName(profileOf(t.to))} amountCentavos={t.amountCentavos} />
-                    )}
-                    {t.to === me && <ReminderButton groupId={group.id} to={t.from} amountCentavos={t.amountCentavos} />}
-                    {hasPendingFor(t.from, t.to) && <span className="chip chip-on">Pending</span>}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p className="hint">Fewest payments needed to settle everyone.</p>
-          </div>
-
-          <div>
-            <h2 className="mb-3 font-display text-lg font-extrabold text-forest">Everyone's balance</h2>
+            <h2 className="mb-3 font-display text-lg font-extrabold text-forest">Everyone&apos;s balance</h2>
             <ul className="card divide-y divide-ivory-300">
               {members.map((m) => {
                 const v = net[m.user_id] ?? 0;
@@ -225,12 +287,11 @@ export default async function GroupPage({
                       {nameOf(s.from_user)} → {nameOf(s.to_user)}
                       <span className="block text-xs text-charcoal-400">
                         {new Date(s.created_at).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" })}
+                        {s.method ? ` · ${s.method}` : ""}
                       </span>
                     </span>
                     <Money centavos={s.amount_centavos} className="font-bold" />
-                    <span className={`chip ${s.status === "confirmed" ? "chip-on" : "chip-off"}`}>
-                      {s.status === "confirmed" ? "Confirmed" : "Declined"}
-                    </span>
+                    {s.status === "confirmed" ? <StatusChip status="paid" /> : <span className="chip chip-off !min-h-0 !py-1 text-xs">Not received</span>}
                   </li>
                 ))}
               </ul>
@@ -261,6 +322,16 @@ export default async function GroupPage({
           </ul>
         </section>
       )}
+    </div>
+  );
+}
+
+function Stat({ label, value, tone }: { label: string; value: number; tone: "terracotta" | "gold" | "forest" }) {
+  const color = { terracotta: "text-terracotta-600", gold: "text-gold-700", forest: "text-forest" }[tone];
+  return (
+    <div className="rounded-2xl bg-ivory-100 py-3">
+      <p className={`font-display text-3xl font-extrabold ${color}`}>{value}</p>
+      <p className="text-xs font-semibold text-charcoal-400">{label}</p>
     </div>
   );
 }
