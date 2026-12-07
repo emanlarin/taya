@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getCategories, getGroupBundle } from "@/lib/data";
 import { Avatar, BackLink, Money } from "@/components/ui";
+import { payerLabel } from "@/lib/expense-records";
+import { PayBillButton } from "../../pay-bill";
 import { displayName } from "@/lib/types";
 import { DeleteExpenseButton } from "./delete-button";
 
@@ -51,9 +53,23 @@ export default async function ExpensePage({ params }: { params: { id: string; ei
           <h1 className="mt-1 font-display text-2xl font-extrabold text-forest">{e.name}</h1>
           <p className="mt-2 font-display text-4xl font-extrabold"><Money centavos={e.amount_centavos} /></p>
           <p className="mt-2 text-sm text-charcoal-400">
-            {new Date(e.expense_date + "T00:00").toLocaleDateString("en-PH", { dateStyle: "long" })} · paid by{" "}
-            <strong>{e.paid_by === me ? "you" : displayName(prof(e.paid_by))}</strong> · {METHOD_LABEL[e.split_method] ?? e.split_method}
+            {new Date(e.expense_date + "T00:00").toLocaleDateString("en-PH", { dateStyle: "long" })} · {e.status === "pending" ? <strong>not paid yet</strong> : <>paid by <strong>{payerLabel(e, me, prof)}</strong></>} · {METHOD_LABEL[e.split_method] ?? e.split_method}
           </p>
+          {e.status === "pending" && (
+            <div className="mt-4 rounded-2xl border border-gold-300 bg-gold-50 p-4">
+              <p className="text-sm"><strong className="text-gold-700">Pending bill.</strong> Nobody has paid this yet, so it doesn&apos;t affect balances.</p>
+              <div className="mt-3">
+                <PayBillButton groupId={params.id} expenseId={e.id} amountCentavos={e.amount_centavos} me={me} members={bundle.members.map((m) => ({ id: m.user_id, name: displayName(m.profile) }))} />
+              </div>
+            </div>
+          )}
+          {e.status !== "pending" && e.payments.length > 1 && (
+            <ul className="mt-4 space-y-1 rounded-2xl bg-ivory-200 p-3 text-sm">
+              {e.payments.map((p) => (
+                <li key={p.user_id} className="flex justify-between"><span>{p.user_id === me ? "You" : displayName(prof(p.user_id))} paid</span><Money centavos={p.amount_centavos} className="font-bold" /></li>
+              ))}
+            </ul>
+          )}
           {e.notes && <p className="mt-4 rounded-2xl bg-ivory-200 p-3 text-sm">{e.notes}</p>}
         </div>
       </div>
@@ -63,7 +79,10 @@ export default async function ExpensePage({ params }: { params: { id: string; ei
         {e.splits.map((s) => (
           <li key={s.user_id} className="flex items-center gap-3 p-4">
             <Avatar profile={prof(s.user_id)} size={36} />
-            <span className="flex-1 text-sm font-bold">{s.user_id === me ? "You" : displayName(prof(s.user_id))}</span>
+            <span className="min-w-0 flex-1 text-sm">
+              <span className="block font-bold">{s.user_id === me ? "You" : displayName(prof(s.user_id))}</span>
+              {s.covered_by && <span className="block text-xs text-charcoal-400">covered by {s.covered_by === me ? "you" : displayName(prof(s.covered_by))}</span>}
+            </span>
             <Money centavos={s.share_centavos} className="font-bold" />
           </li>
         ))}

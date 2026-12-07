@@ -1,9 +1,24 @@
+export interface Payment {
+  userId: string;
+  amountCentavos: number;
+}
+
 export interface ExpenseRecord {
   id: string;
-  paidBy: string;
+  /** Single payer shortcut (old style). Prefer `payments`. */
+  paidBy?: string;
+  /** Who fronted the money. Several people may pay parts of one bill. Empty for pending bills. */
+  payments?: Payment[];
   amountCentavos: number;
   /** userId -> share in centavos (must sum to amountCentavos) */
   splits: Record<string, number>;
+  /**
+   * Optional: participant -> the payer who agreed to cover them.
+   * Their debt is then owed to THAT person directly instead of going into the shared pool.
+   */
+  coveredBy?: Record<string, string>;
+  /** "pending" = bill logged but nobody has paid it yet; it does not affect balances. */
+  status?: "pending" | "paid";
 }
 
 export interface SettlementRecord {
@@ -30,6 +45,12 @@ export interface Transfer {
  *   negative  => this person owes the group
  * Always sums to 0.
  */
+function paymentsOf(e: ExpenseRecord): Payment[] {
+  if (e.payments && e.payments.length > 0) return e.payments;
+  if (e.paidBy) return [{ userId: e.paidBy, amountCentavos: e.amountCentavos }];
+  return [];
+}
+
 export function computeNetBalances(
   expenses: ExpenseRecord[],
   settlements: SettlementRecord[] = []
@@ -38,7 +59,8 @@ export function computeNetBalances(
   const add = (id: string, v: number) => (net[id] = (net[id] ?? 0) + v);
 
   for (const e of expenses) {
-    add(e.paidBy, e.amountCentavos);
+    if (e.status === "pending") continue; // nobody has paid yet: nothing owed between members
+    for (const p of paymentsOf(e)) add(p.userId, p.amountCentavos);
     for (const [id, share] of Object.entries(e.splits)) add(id, -share);
   }
   for (const s of settlements) {
@@ -48,6 +70,84 @@ export function computeNetBalances(
     add(s.toUser, -s.amountCentavos);
   }
   return net;
+}
+
+/**
+ * Who should pay whom, honouring "covered by" arrangements.
+ *
+ *  1. Anyone with a `coveredBy` owes THEIR OWN payer directly:
+ *       amount = their share - what they paid themselves (never negative).
+ *  2. Those direct debts are taken out of the shared pool.
+ *  3. Confirmed payments settle a direct debt between the same two people first;
+ *     any extra goes to the pool.
+ *  4. What remains in the pool is simplified into the fewest payments (simplifyDebts).
+ *
+ * Invariant (tested): applying every returned transfer brings every member's
+ * balance to exactly zero.
+ */
+export function planSettlements(expenses: ExpenseRecord[], settlements: SettlementRecord[] = []): Transfer[] {
+  const pool: Record<string, number> = {};
+  const addPool = (id: string, v: number) => (pool[id] = (pool[id] ?? 0) + v);
+  const direct = new Map<string, number>(); // "from|to" -> centavos
+  const key = (f: string, t: string) => `${f}|${t}`;
+
+  for (const e of expenses) {
+    if (e.status === "pending") continue;
+    const pays = paymentsOf(e);
+    const paid: Record<string, number> = {};
+    for (const p of pays) {
+      paid[p.userId] = (paid[p.userId] ?? 0) + p.amountCentavos;
+      addPool(p.userId, p.amountCentavos);
+    }
+    for (const [id, share] of Object.entries(e.splits)) addPool(id, -share);
+
+    for (const [debtor, payer] of Object.entries(e.coveredBy ?? {})) {
+      if (debtor === payer || !(paid[payer] > 0)) continue; // can only be covered by someone who actually paid
+      const owed = Math.max(0, (e.splits[debtor] ?? 0) - (paid[debtor] ?? 0));
+      if (owed === 0) continue;
+      direct.set(key(debtor, payer), (direct.get(key(debtor, payer)) ?? 0) + owed);
+      addPool(debtor, owed); // their debt is handled directly, not via the pool
+      addPool(payer, -owed);
+    }
+  }
+
+  // Cancel opposite direct debts between the same two people.
+  for (const k of [...direct.keys()]) {
+    const [f, t] = k.split("|");
+    const back = direct.get(key(t, f));
+    const fwd = direct.get(k);
+    if (back === undefined || fwd === undefined) continue;
+    const m = Math.min(fwd, back);
+    direct.set(k, fwd - m);
+    direct.set(key(t, f), back - m);
+  }
+
+  for (const s of settlements) {
+    if (s.status !== "confirmed") continue;
+    const k = key(s.fromUser, s.toUser);
+    const x = Math.min(s.amountCentavos, direct.get(k) ?? 0);
+    if (x > 0) direct.set(k, (direct.get(k) ?? 0) - x);
+    const rest = s.amountCentavos - x;
+    if (rest > 0) {
+      addPool(s.fromUser, rest);
+      addPool(s.toUser, -rest);
+    }
+  }
+
+  const merged = new Map<string, Transfer>();
+  const push = (t: Transfer) => {
+    if (t.amountCentavos <= 0) return;
+    const k = key(t.from, t.to);
+    const cur = merged.get(k);
+    if (cur) cur.amountCentavos += t.amountCentavos;
+    else merged.set(k, { ...t });
+  };
+  for (const [k, v] of direct) {
+    const [from, to] = k.split("|");
+    push({ from, to, amountCentavos: v });
+  }
+  for (const t of simplifyDebts(pool)) push(t);
+  return [...merged.values()];
 }
 
 /**

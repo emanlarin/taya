@@ -1,4 +1,5 @@
 import {
+  formatPHP,
   computeSplit,
   splitAccommodation,
   toCentavos,
@@ -26,7 +27,12 @@ export interface ExpenseDraft {
   amount: string; // pesos as typed
   categoryId: number | null;
   date: string; // YYYY-MM-DD
-  paidBy: string;
+  /** Who paid: one person, several people (with amounts), or nobody yet (pending bill). */
+  payerMode: "one" | "several" | "nobody";
+  paidBy: string; // payerMode "one"
+  payers: Record<string, string>; // payerMode "several": userId -> pesos as typed
+  /** participant -> payer who agreed to cover them (only meaningful with 2+ payers) */
+  coveredBy: Record<string, string>;
   notes: string;
   method: DraftMethod;
   participants: string[];
@@ -48,6 +54,10 @@ export interface DraftResult {
   totalCentavos: number;
   splits: Record<string, number>;
   meta: Record<string, unknown>;
+  status: "pending" | "paid";
+  payments: { userId: string; amountCentavos: number }[];
+  /** only entries that are valid (covered person is a participant, coverer is a payer) */
+  coveredBy: Record<string, string>;
 }
 
 function parseOptional(v: string | undefined): number | null {
@@ -56,7 +66,7 @@ function parseOptional(v: string | undefined): number | null {
 }
 
 /** Throws SplitError with a friendly message if the draft is not valid. */
-export function draftToSplit(d: ExpenseDraft): DraftResult {
+function splitPart(d: ExpenseDraft): Pick<DraftResult, "totalCentavos" | "splits" | "meta"> {
   try {
     if (!d.amount.trim()) throw new SplitError("Enter the expense amount.");
     const total = toCentavos(d.amount);
@@ -179,11 +189,13 @@ export function draftFromExpense(
     amount_centavos: number;
     category_id: number | null;
     expense_date: string;
-    paid_by: string;
+    paid_by: string | null;
+    status: string;
+    payments: { user_id: string; amount_centavos: number }[];
     split_method: string;
     split_meta: Record<string, unknown>;
     notes: string | null;
-    splits: { user_id: string; share_centavos: number }[];
+    splits: { user_id: string; share_centavos: number; covered_by?: string | null }[];
   },
   memberIds: string[],
   me: string
@@ -194,7 +206,10 @@ export function draftFromExpense(
   d.amount = pesos(e.amount_centavos);
   d.categoryId = e.category_id;
   d.date = e.expense_date;
-  d.paidBy = e.paid_by;
+  d.payerMode = guessPayerMode(e);
+  d.paidBy = e.payments[0]?.user_id ?? e.paid_by ?? me;
+  d.payers = Object.fromEntries(e.payments.map((p) => [p.user_id, pesos(p.amount_centavos)]));
+  d.coveredBy = Object.fromEntries(e.splits.filter((s) => s.covered_by).map((s) => [s.user_id, s.covered_by as string]));
   d.notes = e.notes ?? "";
   d.method = (e.split_method as DraftMethod) ?? "equal";
   d.participants = e.splits.map((s) => s.user_id);
@@ -242,7 +257,10 @@ export function emptyDraft(memberIds: string[], me: string): ExpenseDraft {
     amount: "",
     categoryId: null,
     date: today,
+    payerMode: "one",
     paidBy: me,
+    payers: {},
+    coveredBy: {},
     notes: "",
     method: "equal",
     participants: memberIds,
@@ -254,4 +272,57 @@ export function emptyDraft(memberIds: string[], me: string): ExpenseDraft {
     extra: "",
     stay: { checkIn: today, checkOut: today, stays: [], fixed: {} },
   };
+}
+
+/** Work out who paid what. Throws a friendly SplitError when it doesn't add up. */
+function paymentsPart(d: ExpenseDraft, total: number): { status: "pending" | "paid"; payments: DraftResult["payments"] } {
+  if (d.payerMode === "nobody") return { status: "pending", payments: [] };
+  if (d.payerMode === "one") {
+    if (!d.paidBy) throw new SplitError("Pick who paid.");
+    return { status: "paid", payments: [{ userId: d.paidBy, amountCentavos: total }] };
+  }
+  const payments: DraftResult["payments"] = [];
+  try {
+    for (const [userId, v] of Object.entries(d.payers)) {
+      const c = parseOptional(v);
+      if (c !== null && c > 0) payments.push({ userId, amountCentavos: c });
+    }
+  } catch (e) {
+    if (e instanceof MoneyError) throw new SplitError(e.message);
+    throw e;
+  }
+  if (payments.length === 0) throw new SplitError("Enter how much each payer paid.");
+  const paid = payments.reduce((a, p) => a + p.amountCentavos, 0);
+  const diff = total - paid;
+  if (diff > 0) throw new SplitError(`Payments are ${formatPHP(diff)} short of the total.`);
+  if (diff < 0) throw new SplitError(`Payments are ${formatPHP(-diff)} over the total.`);
+  return { status: "paid", payments };
+}
+
+/** Throws a SplitError with a friendly message if the draft is not valid. */
+export function draftToSplit(d: ExpenseDraft): DraftResult {
+  const part = splitPart(d);
+  const { status, payments } = paymentsPart(d, part.totalCentavos);
+  const payerIds = new Set(payments.map((p) => p.userId));
+  const coveredBy: Record<string, string> = {};
+  if (status === "paid" && payerIds.size > 1) {
+    for (const [debtor, payer] of Object.entries(d.coveredBy)) {
+      if (debtor !== payer && debtor in part.splits && payerIds.has(payer)) coveredBy[debtor] = payer;
+    }
+  }
+  return { ...part, status, payments, coveredBy };
+}
+
+export function guessPayerMode(e: { status: string; payments: { user_id: string }[] }): ExpenseDraft["payerMode"] {
+  if (e.status === "pending" || e.payments.length === 0) return "nobody";
+  return e.payments.length > 1 ? "several" : "one";
+}
+
+/** The split alone (ignoring who paid). null if the split itself isn't valid yet. */
+export function splitOnly(d: ExpenseDraft): Record<string, number> | null {
+  try {
+    return splitPart(d).splits;
+  } catch {
+    return null;
+  }
 }
