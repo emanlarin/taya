@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { computeNetBalances, simplifyDebts, formatPHP } from "@/lib/engine";
+import { computeNetBalances, planSettlements, formatPHP } from "@/lib/engine";
+import { payerLabel, toRecord } from "@/lib/expense-records";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { Avatar, EmptyState, Money } from "@/components/ui";
 import { displayName, type Category, type Expense, type Group, type Profile, type Settlement } from "@/lib/types";
-import { getCategories } from "@/lib/data";
+import { fetchExpenses, getCategories } from "@/lib/data";
 
 export const metadata = { title: "Home" };
 export const dynamic = "force-dynamic";
@@ -31,13 +32,11 @@ export default async function Dashboard() {
 
   if (ids.length) {
     const [e, s, m] = await Promise.all([
-      sb.from("expenses").select("*, expense_splits(user_id, share_centavos)").in("group_id", ids).order("created_at", { ascending: false }),
+      fetchExpenses(sb, { groupIds: ids }),
       sb.from("settlements").select("*").in("group_id", ids).order("created_at", { ascending: false }),
       sb.from("group_members").select("profiles(id, full_name, nickname, avatar_url)").in("group_id", ids),
     ]);
-    expenses = ((e.data ?? []) as unknown as (Omit<Expense, "splits"> & { expense_splits: Expense["splits"] })[]).map(
-      ({ expense_splits, ...r }) => ({ ...r, splits: expense_splits ?? [] })
-    );
+    expenses = e.expenses;
     settlements = (s.data ?? []) as Settlement[];
     ((m.data ?? []) as unknown as { profiles: Profile | Profile[] }[]).forEach((r) => {
       const p = Array.isArray(r.profiles) ? r.profiles[0] : r.profiles;
@@ -53,18 +52,12 @@ export default async function Dashboard() {
   for (const g of groups) {
     const ge = expenses.filter((x) => x.group_id === g.id);
     const gs = settlements.filter((x) => x.group_id === g.id);
-    const net = computeNetBalances(
-      ge.map((x) => ({
-        id: x.id,
-        paidBy: x.paid_by,
-        amountCentavos: x.amount_centavos,
-        splits: Object.fromEntries(x.splits.map((p) => [p.user_id, p.share_centavos])),
-      })),
-      gs.map((x) => ({ fromUser: x.from_user, toUser: x.to_user, amountCentavos: x.amount_centavos, status: x.status }))
-    );
+    const recs = ge.map(toRecord);
+    const sr = gs.map((x) => ({ fromUser: x.from_user, toUser: x.to_user, amountCentavos: x.amount_centavos, status: x.status }));
+    const net = computeNetBalances(recs, sr);
     const mine = net[me] ?? 0;
     groupNet.set(g.id, mine);
-    for (const t of simplifyDebts(net)) {
+    for (const t of planSettlements(recs, sr)) {
       const claimed = gs.some((x) => x.status === "pending" && x.from_user === t.from && x.to_user === t.to);
       if (t.from === me && !claimed) unpaidMine.push({ groupId: g.id, amount: t.amountCentavos });
     }
@@ -177,7 +170,7 @@ export default async function Dashboard() {
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-bold">{x.name}</span>
                         <span className="block truncate text-xs text-charcoal-400">
-                          {groupName(x.group_id)} · paid by {x.paid_by === me ? "you" : displayName(names.get(x.paid_by))}
+                          {groupName(x.group_id)} · {x.status === "pending" ? "not paid yet" : <>paid by {payerLabel(x, me, (id) => names.get(id))}</>}
                         </span>
                       </span>
                       <span className="text-right">

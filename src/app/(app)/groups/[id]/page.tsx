@@ -2,10 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getCategories, getGroupBundle } from "@/lib/data";
-import { computeNetBalances, simplifyDebts, formatPHP } from "@/lib/engine";
+import { computeNetBalances, planSettlements, formatPHP } from "@/lib/engine";
+import { payerLabel, toRecord } from "@/lib/expense-records";
 import { Avatar, BackLink, EmptyState, Money, ProgressBar, StatusChip, timeAgo } from "@/components/ui";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { displayName } from "@/lib/types";
+import { PayBillButton } from "./pay-bill";
 import { InvitePanel, MemberActions, PayButton, PaymentWatcher, PendingActions, ReminderButton, SettledCelebration, type ClaimInfo } from "./group-client";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +35,7 @@ export default async function GroupPage({
 
   const [bundle, cats] = await Promise.all([getGroupBundle(sb, params.id), getCategories(sb)]);
   if (!bundle) notFound(); // also what a non-member sees: RLS hides the group entirely
-  const { group, members, expenses, settlements } = bundle;
+  const { group, members, expenses, settlements, upgraded } = bundle;
 
   const tab: Tab = (["expenses", "balances", "members"] as const).includes(searchParams.tab as Tab)
     ? (searchParams.tab as Tab)
@@ -47,16 +49,13 @@ export default async function GroupPage({
   const isAdmin = myRole === "owner" || myRole === "admin";
   const cat = cats.find((c) => c.id === group.category_id);
 
-  const net = computeNetBalances(
-    expenses.map((e) => ({
-      id: e.id,
-      paidBy: e.paid_by,
-      amountCentavos: e.amount_centavos,
-      splits: Object.fromEntries(e.splits.map((s) => [s.user_id, s.share_centavos])),
-    })),
-    settlements.map((s) => ({ fromUser: s.from_user, toUser: s.to_user, amountCentavos: s.amount_centavos, status: s.status }))
-  );
-  const transfers = simplifyDebts(net);
+  const records = expenses.map(toRecord);
+  const settleRecs = settlements.map((s) => ({ fromUser: s.from_user, toUser: s.to_user, amountCentavos: s.amount_centavos, status: s.status }));
+  const net = computeNetBalances(records, settleRecs);
+  const transfers = planSettlements(records, settleRecs);
+  const pendingBills = expenses.filter((e) => e.status === "pending");
+  const pendingBillsTotal = pendingBills.reduce((a, e) => a + e.amount_centavos, 0);
+  const payerOptions = members.map((m) => ({ id: m.user_id, name: displayName(m.profile) }));
   const totalSpent = expenses.reduce((a, e) => a + e.amount_centavos, 0);
   const pending = settlements.filter((s) => s.status === "pending");
   const history = settlements.filter((s) => s.status !== "pending");
@@ -137,7 +136,33 @@ export default async function GroupPage({
       </nav>
 
       {tab === "expenses" && (
-        <section aria-label="Expenses">
+        <section aria-label="Expenses" className="space-y-6">
+          {!upgraded && (
+            <p className="rounded-2xl bg-gold-50 p-3 text-sm text-gold-700">
+              Pending bills and multiple payers need a one-time database update. Ask the app owner to run migration 0002.
+            </p>
+          )}
+          {pendingBills.length > 0 && (
+            <div>
+              <h2 className="mb-1 font-display text-lg font-extrabold text-forest">Bills to pay</h2>
+              <p className="mb-3 text-xs text-charcoal-400">
+                {pendingBills.length} bill{pendingBills.length > 1 ? "s" : ""} ({formatPHP(pendingBillsTotal)}) not paid yet. Balances change once someone pays.
+              </p>
+              <ul className="card divide-y divide-ivory-300 border-gold-300">
+                {pendingBills.map((e) => (
+                  <li key={e.id} className="flex flex-wrap items-center gap-3 p-4">
+                    <Link href={`/groups/${group.id}/expenses/${e.id}`} className="min-w-0 flex-1">
+                      <span className="block truncate font-bold">{e.name}</span>
+                      <span className="block text-xs text-charcoal-400">
+                        <Money centavos={e.amount_centavos} /> · your share: <Money centavos={e.splits.find((x) => x.user_id === me)?.share_centavos ?? 0} />
+                      </span>
+                    </Link>
+                    <PayBillButton groupId={group.id} expenseId={e.id} amountCentavos={e.amount_centavos} me={me} members={payerOptions} compact />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {expenses.length === 0 ? (
             <EmptyState
               title="No expenses yet"
@@ -155,9 +180,12 @@ export default async function GroupPage({
                         {cats.find((c) => c.id === e.category_id)?.emoji ?? "🧾"}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-bold">{e.name}</span>
+                        <span className="flex items-center gap-2 truncate font-bold">
+                          <span className="truncate">{e.name}</span>
+                          {e.status === "pending" && <span className="shrink-0 rounded-full bg-gold-50 px-2 py-0.5 text-[11px] font-bold text-gold-700">Pending</span>}
+                        </span>
                         <span className="block truncate text-xs text-charcoal-400">
-                          {new Date(e.expense_date + "T00:00").toLocaleDateString("en-PH", { month: "short", day: "numeric" })} · paid by {nameOf(e.paid_by).toLowerCase() === "you" ? "you" : nameOf(e.paid_by)}
+                          {new Date(e.expense_date + "T00:00").toLocaleDateString("en-PH", { month: "short", day: "numeric" })} · {e.status === "pending" ? "not paid yet" : <>paid by {payerLabel(e, me, profileOf)}</>}
                         </span>
                       </span>
                       <span className="text-right">

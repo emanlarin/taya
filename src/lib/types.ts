@@ -35,14 +35,19 @@ export interface Expense {
   amount_centavos: number;
   category_id: number | null;
   expense_date: string;
-  paid_by: string;
+  /** Largest payer (kept for compatibility). null while a bill is pending. */
+  paid_by: string | null;
+  /** "pending" = logged, but nobody has paid the bill yet. */
+  status: "pending" | "paid";
+  /** Who fronted the money. Several people can pay parts of one bill. */
+  payments: { user_id: string; amount_centavos: number }[];
   split_method: string;
   split_meta: Record<string, unknown>;
   notes: string | null;
   receipt_path: string | null;
   created_by: string;
   created_at: string;
-  splits: { user_id: string; share_centavos: number }[];
+  splits: { user_id: string; share_centavos: number; covered_by?: string | null }[];
 }
 
 export interface Settlement {

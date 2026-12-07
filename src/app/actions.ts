@@ -154,21 +154,26 @@ export async function saveExpense(
   const sb = createClient();
   try {
     if (!draft.name.trim()) return { error: "Enter an expense name." };
-    const { totalCentavos, splits, meta } = draftToSplit(draft);
+    const { totalCentavos, splits, meta, status, payments, coveredBy } = draftToSplit(draft);
 
-    const { data, error } = await sb.rpc("save_expense", {
+    const { data, error } = await sb.rpc("save_expense_v2", {
       p_expense_id: expenseId,
       p_group: groupId,
       p_name: draft.name.trim(),
       p_amount: totalCentavos,
       p_category: draft.categoryId,
       p_date: draft.date,
-      p_paid_by: draft.paidBy,
+      p_status: status,
       p_method: draft.method,
       p_meta: meta,
       p_notes: draft.notes.trim() || null,
       p_receipt: receiptPath,
-      p_splits: Object.entries(splits).map(([user_id, share_centavos]) => ({ user_id, share_centavos })),
+      p_splits: Object.entries(splits).map(([user_id, share_centavos]) => ({
+        user_id,
+        share_centavos,
+        ...(coveredBy[user_id] ? { covered_by: coveredBy[user_id] } : {}),
+      })),
+      p_payments: payments.map((p) => ({ user_id: p.userId, amount_centavos: p.amountCentavos })),
     });
     if (error) return { error: friendlyDbError(error.message) };
     revalidatePath(`/groups/${groupId}`);
@@ -180,6 +185,28 @@ export async function saveExpense(
   }
 }
 
+/** Anyone in the group can record who paid a pending bill. */
+export async function markExpensePaid(
+  groupId: string,
+  expenseId: string,
+  payments: { userId: string; amountCentavos: number }[],
+  covers: { userId: string; coveredBy: string }[] = []
+): Promise<ActionState> {
+  const sb = createClient();
+  const { error } = await sb.rpc("mark_expense_paid", {
+    p_expense_id: expenseId,
+    p_payments: payments.map((p) => ({ user_id: p.userId, amount_centavos: p.amountCentavos })),
+    p_covers: covers.map((c) => ({ user_id: c.userId, covered_by: c.coveredBy })),
+  });
+  if (error) {
+    if (error.message.includes("already marked")) return { error: "Someone already marked this bill as paid." };
+    return { error: friendlyDbError(error.message) };
+  }
+  revalidatePath(`/groups/${groupId}`);
+  revalidatePath("/dashboard");
+  return { ok: "Marked as paid" };
+}
+
 export async function deleteExpense(groupId: string, expenseId: string) {
   const sb = createClient();
   await sb.from("expenses").delete().eq("id", expenseId).eq("group_id", groupId);
@@ -188,6 +215,11 @@ export async function deleteExpense(groupId: string, expenseId: string) {
 }
 
 function friendlyDbError(msg: string): string {
+  if (msg.includes("save_expense_v2") || msg.includes("schema cache")) {
+    return "The database needs the latest update (run supabase/migrations/0002 in Supabase), then try again.";
+  }
+  if (msg.includes("Someone must have paid")) return "Pick who paid, or mark the bill as not paid yet.";
+  if (msg.includes("did not pay")) return "A person can only be covered by someone who paid.";
   if (msg.includes("not allowed") || msg.includes("Not a member")) return "You don't have access to this group.";
   if (msg.includes("do not add up")) return "The split doesn't match the total. Try again.";
   if (msg.includes("not in this group")) return "Someone in this split isn't a group member.";

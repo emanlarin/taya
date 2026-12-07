@@ -16,6 +16,7 @@ npm run dev                     # http://localhost:3000
 ### 1. Create the Supabase project
 1. Create a project at supabase.com.
 2. SQL editor → paste and run `supabase/migrations/0001_init.sql` (tables, constraints, indexes, RLS, RPC functions, storage buckets + policies).
+   Then run `supabase/migrations/0002_pending_bills_multi_payer.sql` (pending bills, several payers, "covered by"). Run it BEFORE deploying code that uses it; it is additive and safe to re-run.
 3. **Authentication → URL Configuration**: set *Site URL* to your deployed URL (and add `http://localhost:3000/auth/callback` and `https://YOUR-DOMAIN/auth/callback` to *Redirect URLs*).
 4. **Authentication → Providers → Email**: keep email confirmation on for production.
 5. **Settings → API**: copy the Project URL and the **anon** key into `.env.local`.
@@ -34,6 +35,7 @@ npm run dev                     # http://localhost:3000
 
 ```
 supabase/migrations/0001_init.sql   schema, RLS, RPCs, storage policies
+supabase/migrations/0002_pending_bills_multi_payer.sql   pending bills, multi-payer, covered-by
 src/lib/engine/                     pure, tested money logic (no React, no DB)
   money.ts          centavos, parsing, largest-remainder allocation
   split.ts          equal · unequal · percentage · shares · itemized · custom

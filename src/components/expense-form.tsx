@@ -4,8 +4,8 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveExpense } from "@/app/actions";
 import { createClient } from "@/lib/supabase/client";
-import { draftToSplit, type DraftMethod, type ExpenseDraft } from "@/lib/expense-draft";
-import { formatPHP, nightsBetween, SplitError } from "@/lib/engine";
+import { draftToSplit, splitOnly, type DraftMethod, type ExpenseDraft } from "@/lib/expense-draft";
+import { formatPHP, nightsBetween, planSettlements, toCentavos, SplitError } from "@/lib/engine";
 import { Alert, Avatar, Money } from "@/components/ui";
 import { displayName, type Category, type Member } from "@/lib/types";
 
@@ -68,6 +68,16 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
     }
   }, [effective]);
 
+  const splitIds = useMemo(() => Object.keys(splitOnly(effective) ?? {}), [effective]);
+
+  // "After saving" preview: who will pay whom for THIS bill (uses the same engine as the balances page)
+  const afterPlan = useMemo(() => {
+    if (!preview.ok || preview.status !== "paid") return [];
+    return planSettlements([
+      { id: "preview", status: "paid", payments: preview.payments, amountCentavos: preview.totalCentavos, splits: preview.splits, coveredBy: preview.coveredBy },
+    ]);
+  }, [preview]);
+
   const toggleParticipant = (id: string) =>
     set("participants", d.participants.includes(id) ? d.participants.filter((x) => x !== id) : [...d.participants, id]);
 
@@ -118,21 +128,9 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
             <input id="amount" inputMode="decimal" className="field pl-9 text-xl font-bold" value={d.amount} placeholder="0.00" onChange={(e) => set("amount", e.target.value)} />
           </div>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="date" className="label">Date</label>
-            <input id="date" type="date" className="field" value={d.date} onChange={(e) => set("date", e.target.value)} />
-          </div>
-          <div>
-            <label htmlFor="paidBy" className="label">Who paid?</label>
-            <select id="paidBy" className="field" value={d.paidBy} onChange={(e) => set("paidBy", e.target.value)}>
-              {members.map((m) => (
-                <option key={m.user_id} value={m.user_id}>
-                  {displayName(m.profile)}{m.user_id === me ? " (you)" : ""}
-                </option>
-              ))}
-            </select>
-          </div>
+        <div>
+          <label htmlFor="date" className="label">Date</label>
+          <input id="date" type="date" className="field" value={d.date} onChange={(e) => set("date", e.target.value)} />
         </div>
         <fieldset>
           <legend className="label">Type</legend>
@@ -299,6 +297,9 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
         )}
       </div>
 
+      {/* Who paid? One person, several people, or nobody yet (pending bill) */}
+      <PayerCard d={d} set={set} members={members} me={me} nameOf={nameOf} splitIds={splitIds} />
+
       {/* Live preview */}
       <div className="banig-light rounded-xl2 border border-forest-200 p-5" aria-live="polite">
         <h2 className="font-display text-lg font-extrabold text-forest">Everyone's share</h2>
@@ -314,6 +315,24 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
               ))}
             </ul>
             <p className="mt-2 text-xs text-charcoal-400">Total: <strong>{formatPHP(preview.totalCentavos)}</strong> ✓ matches the amount</p>
+            {preview.status === "pending" ? (
+              <p className="mt-3 rounded-2xl bg-gold-50 p-3 text-sm text-gold-700">
+                <strong>Bill not paid yet.</strong> We&apos;ll save the split now. It won&apos;t change anyone&apos;s balance until someone marks it paid.
+              </p>
+            ) : afterPlan.length > 0 ? (
+              <div className="mt-3 rounded-2xl bg-ivory-50 p-3">
+                <p className="text-xs font-bold uppercase tracking-wider text-charcoal-400">After saving</p>
+                <ul className="mt-1 space-y-1 text-sm">
+                  {afterPlan.map((t) => (
+                    <li key={`${t.from}-${t.to}`}>
+                      <strong>{nameOf(t.from)}</strong> pays <strong>{nameOf(t.to)}</strong> <span className="font-bold text-terracotta-600">{formatPHP(t.amountCentavos)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <p className="mt-3 text-sm text-forest">Everyone is even for this bill.</p>
+            )}
           </>
         ) : (
           <p className="mt-2 text-sm text-charcoal-400">{d.amount ? preview.error : "Enter an amount to see the split."}</p>
@@ -384,5 +403,175 @@ function PerPerson({
         </li>
       ))}
     </ul>
+  );
+}
+
+function PayerCard({
+  d,
+  set,
+  members,
+  me,
+  nameOf,
+  splitIds,
+}: {
+  d: ExpenseDraft;
+  set: <K extends keyof ExpenseDraft>(k: K, v: ExpenseDraft[K]) => void;
+  members: Member[];
+  me: string;
+  nameOf: (id: string) => string;
+  splitIds: string[];
+}) {
+  const MODES: { id: ExpenseDraft["payerMode"]; label: string }[] = [
+    { id: "one", label: "One person paid" },
+    { id: "several", label: "Several people paid" },
+    { id: "nobody", label: "Not paid yet" },
+  ];
+  const payerIds = Object.keys(d.payers);
+  const total = (() => {
+    try {
+      return d.amount.trim() ? toCentavos(d.amount) : 0;
+    } catch {
+      return 0;
+    }
+  })();
+  const paidSoFar = payerIds.reduce((a, id) => {
+    try {
+      return a + (d.payers[id]?.trim() ? toCentavos(d.payers[id]) : 0);
+    } catch {
+      return a;
+    }
+  }, 0);
+  const left = total - paidSoFar;
+  const realPayers = payerIds.filter((id) => (d.payers[id] ?? "").trim() !== "");
+  const coverCandidates = splitIds.filter((id) => !realPayers.includes(id));
+
+  function ownShares() {
+    const sp = splitOnly(d);
+    if (!sp) return;
+    set("payers", Object.fromEntries(Object.entries(sp).map(([id, c]) => [id, (c / 100).toFixed(2)])));
+    set("coveredBy", {});
+  }
+
+  return (
+    <div className="card space-y-4 p-5">
+      <div>
+        <h2 className="font-display text-lg font-extrabold text-forest">Who paid?</h2>
+        <div role="radiogroup" aria-label="Who paid" className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1">
+          {MODES.map((m) => (
+            <button
+              type="button"
+              role="radio"
+              aria-checked={d.payerMode === m.id}
+              key={m.id}
+              onClick={() => set("payerMode", m.id)}
+              className={`chip shrink-0 ${d.payerMode === m.id ? "chip-on" : "chip-off"}`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {d.payerMode === "one" && (
+        <div>
+          <label htmlFor="paidBy" className="label">Paid by</label>
+          <select id="paidBy" className="field" value={d.paidBy} onChange={(e) => set("paidBy", e.target.value)}>
+            {members.map((m) => (
+              <option key={m.user_id} value={m.user_id}>
+                {displayName(m.profile)}{m.user_id === me ? " (you)" : ""}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {d.payerMode === "nobody" && (
+        <p className="rounded-2xl bg-gold-50 p-3 text-sm text-gold-700">
+          <strong>Pending bill.</strong> Use this when the bill is split but nobody has paid it yet. It stays in &quot;Bills to pay&quot; and won&apos;t change anyone&apos;s balance until someone marks it paid.
+        </p>
+      )}
+
+      {d.payerMode === "several" && (
+        <div className="space-y-4">
+          <fieldset>
+            <legend className="label">Who fronted money?</legend>
+            <div className="flex flex-wrap gap-2">
+              {members.map((m) => {
+                const on = m.user_id in d.payers;
+                return (
+                  <button
+                    type="button"
+                    key={m.user_id}
+                    aria-pressed={on}
+                    className={`chip ${on ? "chip-on" : "chip-off"}`}
+                    onClick={() => {
+                      const next = { ...d.payers };
+                      if (on) delete next[m.user_id];
+                      else next[m.user_id] = "";
+                      set("payers", next);
+                    }}
+                  >
+                    <Avatar profile={m.profile} size={20} /> {nameOf(m.user_id)}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+
+          {payerIds.length > 0 && (
+            <ul className="space-y-2">
+              {payerIds.map((id) => (
+                <li key={id} className="flex items-center gap-3">
+                  <span className="min-w-0 flex-1 truncate text-sm font-semibold">{nameOf(id)} paid</span>
+                  <div className="relative w-40 shrink-0">
+                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-charcoal-400" aria-hidden>₱</span>
+                    <input aria-label={`Amount paid by ${nameOf(id)}`} inputMode="decimal" className="field pl-8" placeholder="0.00" value={d.payers[id] ?? ""} onChange={(e) => set("payers", { ...d.payers, [id]: e.target.value })} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span className={left === 0 && total > 0 ? "font-bold text-forest" : "text-charcoal-400"}>
+              {total === 0 ? "Enter the amount first." : left === 0 ? "✓ Payments match the total" : left > 0 ? `${formatPHP(left)} still to be paid` : `${formatPHP(-left)} over the total`}
+            </span>
+            <button type="button" className="rounded-full px-3 py-1.5 text-xs font-bold text-forest hover:bg-forest-50" onClick={ownShares}>
+              Everyone paid their own share
+            </button>
+          </div>
+
+          {realPayers.length >= 2 && coverCandidates.length > 0 && (
+            <div className="rounded-2xl border border-ivory-300 bg-white p-3">
+              <p className="text-sm font-bold text-forest">Who covered for whom? <span className="font-medium text-charcoal-400">(optional)</span></p>
+              <p className="hint">Pick which payer agreed to pay for each person. They&apos;ll owe that person directly. Leave on Auto and Taya picks the fewest payments.</p>
+              <ul className="mt-3 space-y-2">
+                {coverCandidates.map((id) => (
+                  <li key={id} className="flex items-center gap-3">
+                    <span className="min-w-0 flex-1 truncate text-sm font-semibold">{nameOf(id)}</span>
+                    <select
+                      aria-label={`Who covered ${nameOf(id)}`}
+                      className="field !min-h-[42px] !w-44 shrink-0 !py-2"
+                      value={d.coveredBy[id] ?? ""}
+                      onChange={(e) => {
+                        const next = { ...d.coveredBy };
+                        if (e.target.value) next[id] = e.target.value;
+                        else delete next[id];
+                        set("coveredBy", next);
+                      }}
+                    >
+                      <option value="">Auto</option>
+                      {realPayers.map((pid) => (
+                        <option key={pid} value={pid}>{nameOf(pid)}</option>
+                      ))}
+                    </select>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
