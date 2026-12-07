@@ -3,5 +3,5 @@ import path from "node:path";
 
 export default defineConfig({
   resolve: { alias: { "@": path.resolve(__dirname, "src") } },
-  test: { exclude: ["node_modules/**", ".next/**", "taya/**"] },
+  test: { exclude: ["node_modules/**", ".next/**"] },
 });
