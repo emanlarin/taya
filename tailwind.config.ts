@@ -25,8 +25,8 @@ const config: Config = {
       },
       borderRadius: { xl2: "1.25rem", xl3: "1.75rem" },
       boxShadow: {
-        card: "0 1px 0 rgba(38,35,31,.04), 0 8px 24px -12px rgba(38,35,31,.14)",
-        lift: "0 2px 0 rgba(38,35,31,.04), 0 16px 32px -14px rgba(31,77,58,.28)",
+        card: "var(--shadow-card)",
+        lift: "var(--shadow-lift)",
       },
     },
   },
