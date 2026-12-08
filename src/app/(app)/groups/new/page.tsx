@@ -11,7 +11,7 @@ export default async function NewGroup() {
     <div className="mx-auto max-w-xl">
       <BackLink href="/groups">Groups</BackLink>
       <PageHeader title="Create a group" subtitle="Then invite your friends with a link or code." />
-      <NewGroupForm categories={cats.filter((c) => ["dining", "travel", "accommodation", "household", "events", "others"].includes(c.slug))} />
+      <NewGroupForm categories={cats} />
     </div>
   );
 }

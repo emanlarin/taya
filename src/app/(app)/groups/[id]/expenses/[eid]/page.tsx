@@ -7,6 +7,7 @@ import { payerLabel } from "@/lib/expense-records";
 import { PayBillButton } from "../../pay-bill";
 import { displayName } from "@/lib/types";
 import { DeleteExpenseButton } from "./delete-button";
+import { FavoriteButton } from "@/components/favorites";
 
 export const metadata = { title: "Expense" };
 export const dynamic = "force-dynamic";
@@ -50,7 +51,10 @@ export default async function ExpensePage({ params }: { params: { id: string; ei
         <div className="inabel-band" />
         <div className="p-5 sm:p-6">
           <p className="text-sm font-semibold text-charcoal-400">{cat ? `${cat.emoji} ${cat.label}` : "Expense"}</p>
-          <h1 className="mt-1 font-display text-2xl font-extrabold text-forest">{e.name}</h1>
+          <div className="mt-1 flex items-start justify-between gap-2">
+            <h1 className="font-display text-2xl font-extrabold text-forest">{e.name}</h1>
+            <FavoriteButton kind="expense" id={e.id} label={e.name} className="-mr-2 -mt-1" />
+          </div>
           <p className="mt-2 font-display text-4xl font-extrabold"><Money centavos={e.amount_centavos} /></p>
           <p className="mt-2 text-sm text-charcoal-400">
             {new Date(e.expense_date + "T00:00").toLocaleDateString("en-PH", { dateStyle: "long" })} · {e.status === "pending" ? <strong>not paid yet</strong> : <>paid by <strong>{payerLabel(e, me, prof)}</strong></>} · {METHOD_LABEL[e.split_method] ?? e.split_method}

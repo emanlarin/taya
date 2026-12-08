@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Avatar, Logo } from "./ui";
 import type { Profile } from "@/lib/types";
 import { NavLinks } from "./nav-links";
+import { ThemeMenu } from "./theme-controls";
 
 export function AppShell({
   profile,
@@ -27,6 +28,7 @@ export function AppShell({
         <nav className="mt-8 flex-1 px-3" aria-label="Main">
           <NavLinks unread={unread} variant="side" />
         </nav>
+        <div className="px-3"><ThemeMenu align="left" /></div>
         <Link href="/settings" className="m-3 flex items-center gap-3 rounded-2xl p-3 hover:bg-forest-50">
           <Avatar profile={profile} size={40} />
           <span className="min-w-0">
@@ -42,9 +44,12 @@ export function AppShell({
           <Link href="/dashboard" aria-label="Taya home">
             <Logo />
           </Link>
-          <Link href="/settings" aria-label="Account settings">
-            <Avatar profile={profile} size={34} />
-          </Link>
+          <div className="flex items-center gap-1">
+            <ThemeMenu />
+            <Link href="/settings" aria-label="Account settings" className="flex h-11 w-11 items-center justify-center">
+              <Avatar profile={profile} size={34} />
+            </Link>
+          </div>
         </header>
         <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 md:py-10">{children}</main>
       </div>

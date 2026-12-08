@@ -170,8 +170,8 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
             <div className="mb-2 flex items-center justify-between">
               <legend className="label !mb-0">Who's included?</legend>
               <div className="flex gap-1 text-xs font-bold text-forest">
-                <button type="button" className="rounded-full px-2 py-1 hover:bg-forest-50" onClick={() => set("participants", members.map((m) => m.user_id))}>All</button>
-                <button type="button" className="rounded-full px-2 py-1 hover:bg-forest-50" onClick={() => set("participants", [])}>None</button>
+                <button type="button" className="inline-flex min-h-[44px] items-center rounded-full px-3 hover:bg-forest-50" onClick={() => set("participants", members.map((m) => m.user_id))}>All</button>
+                <button type="button" className="inline-flex min-h-[44px] items-center rounded-full px-3 hover:bg-forest-50" onClick={() => set("participants", [])}>None</button>
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -220,7 +220,7 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
                         type="button"
                         key={m.user_id}
                         aria-pressed={on}
-                        className={`chip !min-h-[32px] !py-1 text-xs ${on ? "chip-on" : "chip-off"}`}
+                        className={`chip text-xs ${on ? "chip-on" : "chip-off"}`}
                         onClick={() =>
                           set("items", d.items.map((x, i) => i === idx ? { ...x, assignedTo: on ? x.assignedTo.filter((u) => u !== m.user_id) : [...x.assignedTo, m.user_id] } : x))
                         }
@@ -536,7 +536,7 @@ function PayerCard({
             <span className={left === 0 && total > 0 ? "font-bold text-forest" : "text-charcoal-400"}>
               {total === 0 ? "Enter the amount first." : left === 0 ? "✓ Payments match the total" : left > 0 ? `${formatPHP(left)} still to be paid` : `${formatPHP(-left)} over the total`}
             </span>
-            <button type="button" className="rounded-full px-3 py-1.5 text-xs font-bold text-forest hover:bg-forest-50" onClick={ownShares}>
+            <button type="button" className="inline-flex min-h-[44px] items-center rounded-full px-3 text-xs font-bold text-forest hover:bg-forest-50" onClick={ownShares}>
               Everyone paid their own share
             </button>
           </div>
@@ -551,7 +551,7 @@ function PayerCard({
                     <span className="min-w-0 flex-1 truncate text-sm font-semibold">{nameOf(id)}</span>
                     <select
                       aria-label={`Who covered ${nameOf(id)}`}
-                      className="field !min-h-[42px] !w-44 shrink-0 !py-2"
+                      className="field !min-h-[44px] !w-44 shrink-0 !py-2"
                       value={d.coveredBy[id] ?? ""}
                       onChange={(e) => {
                         const next = { ...d.coveredBy };

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { markExpensePaid } from "@/app/actions";
 import { formatPHP } from "@/lib/engine";
 import { useUi } from "@/components/feedback";
@@ -28,9 +29,13 @@ export function PayBillButton({
 }) {
   const [open, setOpen] = useState(false);
   const [payer, setPayer] = useState(me);
-  const [busy, start] = useTransition();
+  const [paid, setPaid] = useState(false);
+  const router = useRouter();
   const ui = useUi();
 
+  if (paid) {
+    return <span className="anim-pop inline-flex min-h-[44px] items-center rounded-full bg-forest-50 px-4 text-sm font-bold text-forest">Paid ✓</span>;
+  }
   if (!open) {
     return (
       <button className={`btn btn-primary ${compact ? "!py-2" : ""}`} onClick={() => setOpen(true)}>
@@ -55,18 +60,22 @@ export function PayBillButton({
       <div className="mt-3 flex gap-2">
         <button
           className="btn btn-primary flex-1"
-          disabled={busy}
-          onClick={() =>
-            start(async () => {
-              const r = await markExpensePaid(groupId, expenseId, [{ userId: payer, amountCentavos }]);
-              if (r.error) return ui.toast(r.error, "error");
-              setOpen(false);
-              ui.confetti("paid");
-              ui.toast("Bill marked as paid. Balances updated.");
-            })
-          }
+          onClick={() => {
+            setPaid(true); // optimistic
+            setOpen(false);
+            ui.confetti("paid");
+            ui.toast("Bill marked as paid. Balances updated.");
+            markExpensePaid(groupId, expenseId, [{ userId: payer, amountCentavos }]).then((r) => {
+              if (r.error) {
+                setPaid(false); // roll back
+                ui.toast(r.error, "error");
+              } else {
+                router.refresh();
+              }
+            });
+          }}
         >
-          {busy ? "Please wait…" : "Confirm"}
+          Confirm
         </button>
         <button className="btn btn-outline" onClick={() => setOpen(false)}>Cancel</button>
       </div>

@@ -79,7 +79,7 @@ function MethodForm({ method, onDone }: { method: PaymentMethod | null; onDone: 
         {preview && !removed && (
           <div className="mt-3 flex items-start gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={preview} alt="QR code preview" className="h-36 w-36 rounded-2xl border border-ivory-300 bg-white object-contain p-1" />
+            <img src={preview} alt="QR code preview" className="h-36 w-36 rounded-2xl border border-ivory-300 bg-[#ffffff] object-contain p-1" />
             <button type="button" className="btn btn-outline !py-2" onClick={() => { setRemoved(true); setPreview(null); if (fileRef.current) fileRef.current.value = ""; }}>
               Remove QR
             </button>
@@ -102,7 +102,7 @@ function MethodForm({ method, onDone }: { method: PaymentMethod | null; onDone: 
         <input id="description" name="description" className="field" maxLength={200} defaultValue={method?.description ?? ""} placeholder="e.g. Please add your name in the message" />
       </div>
       <label className="flex min-h-[44px] items-center gap-3 text-sm font-semibold">
-        <input type="checkbox" name="is_default" defaultChecked={method?.is_default ?? false} className="h-5 w-5 accent-[#1f4d3a]" />
+        <input type="checkbox" name="is_default" defaultChecked={method?.is_default ?? false} className="h-5 w-5 accent-forest" />
         Make this my default
       </label>
 
@@ -148,7 +148,7 @@ export function PaymentMethodsManager({ methods }: { methods: PaymentMethod[] })
                   </div>
                   {m.qrUrl && (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={m.qrUrl} alt={`${providerOf(m.provider).label} QR`} className="h-16 w-16 shrink-0 rounded-xl border border-ivory-300 bg-white object-contain p-0.5" />
+                    <img src={m.qrUrl} alt={`${providerOf(m.provider).label} QR`} className="h-16 w-16 shrink-0 rounded-xl border border-ivory-300 bg-[#ffffff] object-contain p-0.5" />
                   )}
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">

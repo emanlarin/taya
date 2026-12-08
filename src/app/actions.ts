@@ -462,3 +462,30 @@ export async function submitPayment(_: ActionState, form: FormData): Promise<Act
   revalidatePath("/dashboard");
   return { ok: `Marked as paid${warn}` };
 }
+
+// ---------------------------------------------------------------- favorites
+export async function setFavorite(kind: "group" | "expense", targetId: string, on: boolean): Promise<ActionState> {
+  if (kind !== "group" && kind !== "expense") return { error: "Invalid favorite." };
+  const sb = createClient();
+  const {
+    data: { user },
+  } = await sb.auth.getUser();
+  if (!user) return { error: "Please log in again." };
+  const res = on
+    ? await sb.from("favorites").upsert({ user_id: user.id, kind, target_id: targetId }, { onConflict: "user_id,kind,target_id", ignoreDuplicates: true })
+    : await sb.from("favorites").delete().eq("user_id", user.id).eq("kind", kind).eq("target_id", targetId);
+  if (res.error) {
+    return { error: res.error.message.includes("favorites") && res.error.message.includes("exist") ? "Favorites need a database update (run migration 0004)." : "Couldn't update favorites. Try again." };
+  }
+  return { ok: "Saved" };
+}
+
+/** Delete without redirecting, so the client can navigate instantly and sync in the background. */
+export async function removeExpense(groupId: string, expenseId: string): Promise<ActionState> {
+  const sb = createClient();
+  const { data, error } = await sb.from("expenses").delete().eq("id", expenseId).eq("group_id", groupId).select("id");
+  if (error || !data?.length) return { error: "Couldn't delete the expense." };
+  revalidatePath(`/groups/${groupId}`);
+  revalidatePath("/dashboard");
+  return { ok: "Deleted" };
+}

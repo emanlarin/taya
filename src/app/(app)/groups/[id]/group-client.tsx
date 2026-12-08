@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
   cancelSettlement,
   leaveGroup,
@@ -72,7 +73,7 @@ export function MemberActions({ groupId, userId, isMe, canRemove }: { groupId: s
   if (isMe) {
     return (
       <button
-        className="btn btn-danger !min-h-[36px] !px-3 !py-1.5"
+        className="btn btn-danger !px-3"
         disabled={pending}
         onClick={async () => {
           const ok = await ui.confirm({
@@ -91,7 +92,7 @@ export function MemberActions({ groupId, userId, isMe, canRemove }: { groupId: s
   if (!canRemove) return null;
   return (
     <button
-      className="btn btn-danger !min-h-[36px] !px-3 !py-1.5"
+      className="btn btn-danger !px-3"
       disabled={pending}
       onClick={async () => {
         const ok = await ui.confirm({ title: "Remove this member?", body: "They'll lose access to this group.", confirmLabel: "Remove", danger: true });
@@ -150,31 +151,45 @@ export function PayButton({ groupId, to, toName, amountCentavos }: { groupId: st
   );
 }
 
-/** Receiver: "Got it" (confirm) or "Not yet". Payer: "Cancel" their claim. */
+/** Receiver: "Got it" (confirm) or "Not yet". Payer: "Cancel" their claim. Instant feedback, background sync, rollback on error. */
 export function PendingActions({ groupId, settlementId, isReceiver, isCreator }: { groupId: string; settlementId: string; isReceiver: boolean; isCreator: boolean }) {
-  const [pending, start] = useTransition();
+  const [done, setDone] = useState<null | "confirmed" | "rejected" | "cancelled">(null);
   const ui = useUi();
+  const router = useRouter();
+
+  function run(kind: "confirmed" | "rejected" | "cancelled", call: () => Promise<{ error?: string }>, okMsg: () => void) {
+    setDone(kind); // optimistic
+    okMsg();
+    call().then((r) => {
+      if (r.error) {
+        setDone(null); // roll back
+        ui.toast(r.error, "error");
+      } else {
+        router.refresh();
+      }
+    });
+  }
+
+  if (done === "confirmed") return <span className="anim-pop inline-flex min-h-[44px] items-center rounded-full bg-forest-50 px-4 text-sm font-bold text-forest">Paid ✓</span>;
+  if (done === "rejected") return <span className="anim-pop inline-flex min-h-[44px] items-center rounded-full bg-terracotta-50 px-4 text-sm font-bold text-terracotta-600">Marked not received</span>;
+  if (done === "cancelled") return <span className="anim-pop inline-flex min-h-[44px] items-center px-2 text-sm text-charcoal-400">Cancelled</span>;
 
   if (isReceiver) {
     return (
       <div className="flex gap-2">
         <button
           className="btn btn-primary !py-2"
-          disabled={pending}
           onClick={() =>
-            start(async () => {
-              const r = await respondSettlement(groupId, settlementId, true);
-              if (r.error) return ui.toast(r.error, "error");
+            run("confirmed", () => respondSettlement(groupId, settlementId, true), () => {
               ui.confetti("celebrate");
               ui.toast("Payment confirmed! 🎉");
             })
           }
         >
-          {pending ? "Please wait…" : "Got it ✓"}
+          Got it ✓
         </button>
         <button
           className="btn btn-danger !py-2"
-          disabled={pending}
           onClick={async () => {
             const ok = await ui.confirm({
               title: "Haven't received it yet?",
@@ -183,11 +198,7 @@ export function PendingActions({ groupId, settlementId, isReceiver, isCreator }:
               danger: true,
             });
             if (!ok) return;
-            start(async () => {
-              const r = await respondSettlement(groupId, settlementId, false);
-              if (r.error) ui.toast(r.error, "error");
-              else ui.toast("Marked as not received.", "info");
-            });
+            run("rejected", () => respondSettlement(groupId, settlementId, false), () => ui.toast("Marked as not received.", "info"));
           }}
         >
           Not yet
@@ -197,17 +208,7 @@ export function PendingActions({ groupId, settlementId, isReceiver, isCreator }:
   }
   if (isCreator) {
     return (
-      <button
-        className="btn btn-outline !py-2"
-        disabled={pending}
-        onClick={() =>
-          start(async () => {
-            const r = await cancelSettlement(groupId, settlementId);
-            if (r.error) ui.toast(r.error, "error");
-            else ui.toast("Payment claim cancelled.", "info");
-          })
-        }
-      >
+      <button className="btn btn-outline !py-2" onClick={() => run("cancelled", () => cancelSettlement(groupId, settlementId), () => ui.toast("Payment claim cancelled.", "info"))}>
         Cancel
       </button>
     );
