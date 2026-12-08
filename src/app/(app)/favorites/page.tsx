@@ -22,7 +22,7 @@ export default async function FavoritesPage() {
     <div>
       <PageHeader title="Favorites" subtitle="Your starred groups and expenses." />
       <FavoritesSection
-        groups={groups.map((g) => ({ id: g.id, name: g.name, emoji: cat(g.category_id)?.emoji ?? "👥", sub: cat(g.category_id)?.label ?? "Group" }))}
+        groups={groups.map((g) => ({ id: g.id, name: g.name, photoUrl: g.photo_url, sub: cat(g.category_id)?.label ?? "Group" }))}
         expenses={expenses
           .filter((x) => favExpenseIds.includes(x.id))
           .map((x) => ({ id: x.id, groupId: x.group_id, name: x.name, emoji: cat(x.category_id)?.emoji ?? "🧾", groupName: groups.find((g) => g.id === x.group_id)?.name ?? "", amountCentavos: x.amount_centavos }))}
