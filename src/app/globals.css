@@ -4,6 +4,8 @@
 
 :root {
   color-scheme: light;
+  --shadow-card: 0 1px 0 rgba(38,35,31,.04), 0 8px 24px -12px rgba(38,35,31,.14);
+  --shadow-lift: 0 2px 0 rgba(38,35,31,.04), 0 16px 32px -14px rgba(31,77,58,.28);
   --ivory-default: 250 246 236;
   --ivory-50: 253 251 246;
   --ivory-100: 250 246 236;
@@ -41,45 +43,49 @@
   --charcoal-200: 201 194 179;
   --white-default: 255 255 255;
 }
-/* Dark palette. Hero surfaces (.banig / .force-light) keep the light palette inside so their text stays readable. */
+/* Dark palette: deep forest-tinted surfaces, warm ivory text, jade accents.
+   Hero surfaces (.banig / .force-light) keep the light palette inside so their text stays readable. */
 .dark {
   color-scheme: dark;
-  --ivory-default: 18 22 20;
-  --ivory-50: 24 29 26;
-  --ivory-100: 18 22 20;
-  --ivory-200: 31 38 34;
-  --ivory-300: 44 53 48;
-  --forest-default: 127 194 159;
-  --forest-50: 27 43 35;
-  --forest-100: 34 58 45;
-  --forest-200: 47 82 64;
-  --forest-300: 79 141 107;
-  --forest-400: 111 174 139;
-  --forest-500: 127 194 159;
-  --forest-600: 150 209 178;
-  --forest-700: 179 223 200;
-  --forest-800: 205 234 219;
-  --terracotta-default: 224 119 92;
-  --terracotta-50: 58 32 25;
-  --terracotta-100: 76 42 33;
-  --terracotta-200: 122 63 48;
+  /* surfaces, from page (darkest) to raised */
+  --ivory-default: 13 21 17;
+  --ivory-50: 21 32 26;
+  --ivory-100: 13 21 17;
+  --ivory-200: 29 43 35;
+  --ivory-300: 43 61 50;
+  --forest-default: 130 201 165;
+  --forest-50: 28 49 38;
+  --forest-100: 36 66 50;
+  --forest-200: 52 90 70;
+  --forest-300: 80 140 108;
+  --forest-400: 118 180 146;
+  --forest-500: 130 201 165;
+  --forest-600: 155 214 184;
+  --forest-700: 183 227 205;
+  --forest-800: 208 238 223;
+  --terracotta-default: 232 131 101;
+  --terracotta-50: 57 33 25;
+  --terracotta-100: 78 44 33;
+  --terracotta-200: 118 65 48;
   --terracotta-300: 178 90 67;
-  --terracotta-400: 208 103 76;
-  --terracotta-500: 224 119 92;
-  --terracotta-600: 240 149 127;
-  --terracotta-700: 245 179 162;
-  --gold-default: 227 179 65;
-  --gold-50: 46 39 18;
-  --gold-100: 67 55 26;
-  --gold-300: 107 90 34;
-  --gold-500: 227 179 65;
-  --gold-700: 237 201 106;
-  --charcoal-default: 236 231 218;
-  --charcoal-400: 169 162 148;
-  --charcoal-500: 213 207 192;
-  --charcoal-300: 124 118 107;
-  --charcoal-200: 58 66 61;
-  --white-default: 27 33 30;
+  --terracotta-400: 214 108 80;
+  --terracotta-500: 232 131 101;
+  --terracotta-600: 242 156 131;
+  --terracotta-700: 247 185 167;
+  --gold-default: 232 187 80;
+  --gold-50: 50 42 20;
+  --gold-100: 70 58 27;
+  --gold-300: 112 92 36;
+  --gold-500: 232 187 80;
+  --gold-700: 240 206 114;
+  --charcoal-default: 242 237 224;
+  --charcoal-400: 164 172 160;
+  --charcoal-500: 214 214 200;
+  --charcoal-300: 119 132 121;
+  --charcoal-200: 55 75 63;
+  --white-default: 17 27 22;
+  --shadow-card: 0 1px 0 rgba(242,237,224,.04) inset, 0 10px 24px -14px rgba(0,0,0,.7);
+  --shadow-lift: 0 1px 0 rgba(242,237,224,.05) inset, 0 18px 36px -16px rgba(0,0,0,.8);
 }
 .dark .banig, .dark .force-light {
   --ivory-default: 250 246 236;
@@ -202,6 +208,34 @@ body {
   .chip-off { @apply border-charcoal-200 bg-ivory-50 text-charcoal-400 hover:border-forest-300; }
   .chip-on { @apply border-forest bg-forest-50 text-forest; }
 }
+
+/* ---- Dark mode finishing touches ---- */
+/* Headings in warm ivory; green is kept for links, amounts and actions. */
+.dark :is(h1, h2, h3).text-forest { color: rgb(var(--charcoal-default)); }
+/* Solid buttons: deeper brand colours so they don't glare. */
+.dark .btn-primary { background-color: #2e7456; color: #faf6ec; }
+.dark .btn-primary:hover { background-color: #368564; }
+.dark .btn-accent { background-color: #b44c33; color: #faf6ec; }
+.dark .btn-accent:hover { background-color: #bf543a; }
+/* Hero mat: deeper green, quieter weave, a touch of sunrise gold in the corner. */
+.dark .banig {
+  background-color: #173a2c;
+  background-image:
+    radial-gradient(120% 140% at 100% 0%, rgba(227,179,65,.14), transparent 55%),
+    linear-gradient(135deg, rgba(250,246,236,.03) 25%, transparent 25%),
+    linear-gradient(225deg, rgba(250,246,236,.03) 25%, transparent 25%),
+    linear-gradient(45deg, rgba(250,246,236,.03) 25%, transparent 25%),
+    linear-gradient(315deg, rgba(250,246,236,.03) 25%, transparent 25%);
+  background-size: 100% 100%, 28px 28px, 28px 28px, 28px 28px, 28px 28px;
+  background-position: 0 0, 14px 0, 14px 0, 0 0, 0 0;
+  box-shadow: inset 0 0 0 1px rgba(250,246,236,.08);
+}
+.dark .banig-light { background-size: 32px 32px; background-image:
+    linear-gradient(135deg, rgb(var(--forest-default) / .025) 25%, transparent 25%),
+    linear-gradient(225deg, rgb(var(--forest-default) / .025) 25%, transparent 25%),
+    linear-gradient(45deg, rgb(var(--forest-default) / .025) 25%, transparent 25%),
+    linear-gradient(315deg, rgb(var(--forest-default) / .025) 25%, transparent 25%); }
+.dark .inabel-band { opacity: .85; }
 
 /* ---- Motion ---- */
 @keyframes fade-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
