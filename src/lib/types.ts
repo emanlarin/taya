@@ -20,6 +20,7 @@ export interface Group {
   invite_code: string;
   created_by: string;
   created_at: string;
+  archived_at?: string | null;
 }
 
 export interface Member {

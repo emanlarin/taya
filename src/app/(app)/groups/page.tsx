@@ -4,6 +4,7 @@ import { getCategories } from "@/lib/data";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { JoinForm } from "@/components/join-form";
 import { FavoriteButton } from "@/components/favorites";
+import { ArchivedGroups } from "./archived-groups";
 import type { Group } from "@/lib/types";
 
 export const metadata = { title: "Groups" };
@@ -11,10 +12,23 @@ export const dynamic = "force-dynamic";
 
 export default async function GroupsPage({ searchParams }: { searchParams: { pick?: string } }) {
   const sb = createClient();
-  const [{ data }, cats] = await Promise.all([
+  const {
+    data: { user },
+  } = await sb.auth.getUser();
+  const [{ data }, cats, { data: archivedRaw }, { data: myRoles }] = await Promise.all([
     sb.from("groups").select("*").is("archived_at", null).order("created_at", { ascending: false }),
     getCategories(sb),
+    sb.from("groups").select("*").not("archived_at", "is", null).order("archived_at", { ascending: false }),
+    sb.from("group_members").select("group_id, role").eq("user_id", user!.id),
   ]);
+  const roleOf = new Map(((myRoles ?? []) as { group_id: string; role: string }[]).map((r) => [r.group_id, r.role]));
+  const archivedItems = ((archivedRaw ?? []) as Group[]).map((g) => ({
+    id: g.id,
+    name: g.name,
+    emoji: cats.find((c) => c.id === g.category_id)?.emoji ?? "👥",
+    archivedAt: g.archived_at ?? g.created_at,
+    isOwner: roleOf.get(g.id) === "owner",
+  }));
   const groups = (data ?? []) as Group[];
   const picking = searchParams.pick === "expense";
 
@@ -48,6 +62,7 @@ export default async function GroupsPage({ searchParams }: { searchParams: { pic
           ))}
         </ul>
       )}
+      {!picking && <ArchivedGroups items={archivedItems} />}
       <section className="card mt-8 p-5">
         <h2 className="font-display text-lg font-extrabold text-forest">Have an invite code?</h2>
         <JoinForm />

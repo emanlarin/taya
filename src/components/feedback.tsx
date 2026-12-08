@@ -108,7 +108,7 @@ function ConfirmDialog({ opts, onClose }: { opts: ConfirmOptions; onClose: (v: b
     <div className="fixed inset-0 z-[70] flex items-end justify-center bg-charcoal/45 p-4 sm:items-center" onMouseDown={(e) => e.target === e.currentTarget && onClose(false)}>
       <div role="alertdialog" aria-modal="true" aria-labelledby="dlg-title" className="anim-pop card w-full max-w-sm p-6">
         <h2 id="dlg-title" className="font-display text-xl font-extrabold text-forest">{opts.title}</h2>
-        {opts.body && <p className="mt-2 text-sm text-charcoal-400">{opts.body}</p>}
+        {opts.body && <p className="mt-2 whitespace-pre-line text-sm text-charcoal-400">{opts.body}</p>}
         <div className="mt-6 flex gap-2">
           <button className="btn btn-outline flex-1" onClick={() => onClose(false)}>
             {opts.cancelLabel ?? "Cancel"}

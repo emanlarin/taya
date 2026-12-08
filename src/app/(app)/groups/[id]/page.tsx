@@ -10,12 +10,14 @@ import { displayName } from "@/lib/types";
 import { FavoriteButton } from "@/components/favorites";
 import { PayBillButton } from "./pay-bill";
 import { PayFlow } from "./pay-flow";
+import { GroupSettings, type BalanceInfo } from "./group-settings";
+import { recordsCsv } from "@/lib/records-csv";
 import { getPaymentMethods, signProofs } from "@/lib/payment-data";
 import { InvitePanel, MemberActions, PayButton, PaymentWatcher, PendingActions, ReminderButton, SettledCelebration, type ClaimInfo } from "./group-client";
 
 export const dynamic = "force-dynamic";
 
-type Tab = "expenses" | "balances" | "members";
+type Tab = "expenses" | "balances" | "members" | "settings";
 
 export async function generateMetadata({ params }: { params: { id: string } }) {
   const sb = createClient();
@@ -40,7 +42,7 @@ export default async function GroupPage({
   if (!bundle) notFound(); // also what a non-member sees: RLS hides the group entirely
   const { group, members, expenses, settlements, upgraded } = bundle;
 
-  const tab: Tab = (["expenses", "balances", "members"] as const).includes(searchParams.tab as Tab)
+  const tab: Tab = (["expenses", "balances", "members", "settings"] as const).includes(searchParams.tab as Tab)
     ? (searchParams.tab as Tab)
     : searchParams.welcome
     ? "members"
@@ -53,6 +55,13 @@ export default async function GroupPage({
   const cat = cats.find((c) => c.id === group.category_id);
 
   const records = expenses.map(toRecord);
+  const archived = !!group.archived_at;
+  const [infoRes, auditRes] = await Promise.all([
+    sb.rpc("group_balance_info", { p_group: group.id }),
+    sb.from("group_audit_log").select("action, actor, created_at, details").eq("group_id", group.id).order("created_at", { ascending: false }).limit(5),
+  ]);
+  const balanceInfo = (infoRes.error ? null : infoRes.data) as BalanceInfo | null;
+  const audit = (auditRes.error ? [] : auditRes.data ?? []) as { action: string; actor: string | null; created_at: string; details: Record<string, string> }[];
   const [allMethods, proofUrls] = await Promise.all([
     getPaymentMethods(sb, members.map((m) => m.user_id).filter((id) => id !== me)),
     signProofs(sb, settlements.map((s) => s.receipt_path).filter((p): p is string => !!p)),
@@ -102,6 +111,12 @@ export default async function GroupPage({
       <PaymentWatcher claims={claims} me={me} />
       {transfers.length === 0 && confirmedSettlements.length > 0 && <SettledCelebration groupId={group.id} settledCount={confirmedSettlements.length} />}
       <BackLink href="/groups">Groups</BackLink>
+      {archived && (
+        <div className="anim-pop mb-4 rounded-xl2 border border-ivory-300 bg-ivory-200 p-4 text-sm">
+          <strong>📦 This group is archived.</strong> Expenses are read-only. Payments can still be settled.
+          {myRole === "owner" && <> <Link href={`/groups/${group.id}?tab=settings`} className="font-bold text-forest underline">Restore it</Link></>}
+        </div>
+      )}
 
       <header className="banig mb-6 rounded-xl3 p-5 text-ivory shadow-lift sm:p-7">
         <div className="flex items-start justify-between gap-4">
@@ -112,8 +127,13 @@ export default async function GroupPage({
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <FavoriteButton kind="group" id={group.id} label={group.name} className="text-ivory hover:!bg-ivory/10" />
-            <Link href={`/groups/${group.id}/expenses/new`} className="btn bg-gold text-charcoal hover:bg-gold-300">
-              + Expense
+            {!archived && (
+              <Link href={`/groups/${group.id}/expenses/new`} className="btn bg-gold text-charcoal hover:bg-gold-300">
+                + Expense
+              </Link>
+            )}
+            <Link href={`/groups/${group.id}?tab=settings`} aria-label="Group settings" className="flex h-11 w-11 items-center justify-center rounded-full text-ivory transition hover:bg-ivory/10 active:scale-95">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
             </Link>
           </div>
         </div>
@@ -178,7 +198,7 @@ export default async function GroupPage({
             <EmptyState
               title="No expenses yet"
               body="Add your first expense — like a dinner or the Airbnb booking."
-              action={<Link href={`/groups/${group.id}/expenses/new`} className="btn btn-accent">+ Add an expense</Link>}
+              action={archived ? undefined : <Link href={`/groups/${group.id}/expenses/new`} className="btn btn-accent">+ Add an expense</Link>}
             />
           ) : (
             <ul className="card divide-y divide-ivory-300">
@@ -350,6 +370,38 @@ export default async function GroupPage({
         </section>
       )}
 
+      {tab === "settings" && (
+        <section aria-label="Group settings" className="space-y-5">
+          <GroupSettings
+            groupId={group.id}
+            groupName={group.name}
+            role={myRole}
+            archived={archived}
+            info={balanceInfo}
+            myNetCentavos={net[me] ?? 0}
+            myPendingClaims={pending.filter((x) => x.from_user === me || x.to_user === me).length}
+            otherMembers={members.filter((m) => m.user_id !== me).map((m) => ({ id: m.user_id, name: displayName(m.profile) }))}
+            csv={recordsCsv(expenses, settlements, (id) => displayName(profileOf(id)))}
+          />
+          {audit.length > 0 && (
+            <div>
+              <h2 className="mb-2 font-display text-lg font-extrabold text-forest">Recent changes</h2>
+              <ul className="card divide-y divide-ivory-300 text-sm">
+                {audit.map((a, i) => (
+                  <li key={i} className="flex items-center justify-between gap-3 p-4">
+                    <span>
+                      <strong>{a.actor === me ? "You" : displayName(profileOf(a.actor ?? ""))}</strong>{" "}
+                      {{ archived: "archived the group", restored: "restored the group", deleted: "deleted the group", member_left: "left the group", member_removed: "removed a member", ownership_transferred: "transferred ownership" }[a.action] ?? a.action}
+                    </span>
+                    <span className="shrink-0 text-xs text-charcoal-400">{timeAgo(a.created_at)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
+
       {tab === "members" && (
         <section aria-label="Members" className="space-y-6">
           {searchParams.welcome && (
@@ -366,7 +418,11 @@ export default async function GroupPage({
                   <span className="block truncate text-sm font-bold">{displayName(m.profile)}{m.user_id === me && " (you)"}</span>
                   <span className="block text-xs text-charcoal-400">{m.role === "owner" ? "Owner" : m.role === "admin" ? "Admin" : "Member"}</span>
                 </span>
-                <MemberActions groupId={group.id} userId={m.user_id} isMe={m.user_id === me} canRemove={isAdmin && m.role !== "owner" && m.user_id !== me} />
+                {m.user_id === me ? (
+                  m.role !== "owner" && <Link href={`/groups/${group.id}?tab=settings`} className="inline-flex min-h-[44px] items-center rounded-full px-3 text-sm font-bold text-terracotta-600 hover:bg-terracotta-50">Leave…</Link>
+                ) : (
+                  <MemberActions groupId={group.id} userId={m.user_id} canRemove={isAdmin && m.role !== "owner"} />
+                )}
               </li>
             ))}
           </ul>
