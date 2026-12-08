@@ -10,6 +10,7 @@ import { displayName } from "@/lib/types";
 import { FavoriteButton } from "@/components/favorites";
 import { PayBillButton } from "./pay-bill";
 import { PayFlow } from "./pay-flow";
+import { GroupPhoto } from "./group-photo";
 import { getPaymentMethods, signProofs } from "@/lib/payment-data";
 import { InvitePanel, MemberActions, PayButton, PaymentWatcher, PendingActions, ReminderButton, SettledCelebration, type ClaimInfo } from "./group-client";
 
@@ -106,6 +107,9 @@ export default async function GroupPage({
       <header className="banig mb-6 rounded-xl3 p-5 text-ivory shadow-lift sm:p-7">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
+            <div className="mb-3">
+              <GroupPhoto groupId={group.id} name={group.name} photoUrl={group.photo_url} canEdit={isAdmin} />
+            </div>
             <p className="text-sm font-semibold text-gold-300">{cat ? `${cat.emoji} ${cat.label}` : "Group"}</p>
             <h1 className="mt-1 break-words font-display text-2xl font-extrabold sm:text-4xl">{group.name}</h1>
             {group.description && <p className="mt-1 text-sm text-ivory/80">{group.description}</p>}

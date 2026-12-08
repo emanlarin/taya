@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { computeNetBalances, planSettlements, formatPHP } from "@/lib/engine";
 import { payerLabel, toRecord } from "@/lib/expense-records";
 import { AutoRefresh } from "@/components/auto-refresh";
-import { Avatar, EmptyState, Money } from "@/components/ui";
+import { Avatar, EmptyState, Money, GroupAvatar } from "@/components/ui";
 import { displayName, type Category, type Expense, type Group, type Profile, type Settlement } from "@/lib/types";
 import { fetchExpenses, getCategories, getFavoriteKeys } from "@/lib/data";
 import { FavoriteButton, FavoritesSection } from "@/components/favorites";
@@ -73,7 +73,7 @@ export default async function Dashboard() {
   const recentSettlements = settlements.filter((s) => s.status === "confirmed").slice(0, 4);
   const pendingForMe = settlements.filter((s) => s.status === "pending" && s.to_user === me);
 
-  const favGroups = groups.map((g) => ({ id: g.id, name: g.name, emoji: catOf(g.category_id)?.emoji ?? "👥", sub: catOf(g.category_id)?.label ?? "Group" }));
+  const favGroups = groups.map((g) => ({ id: g.id, name: g.name, photoUrl: g.photo_url, sub: catOf(g.category_id)?.label ?? "Group" }));
   const favExpenses = expenses
     .filter((x) => favKeys.includes(`expense:${x.id}`))
     .map((x) => ({ id: x.id, groupId: x.group_id, name: x.name, emoji: catOf(x.category_id)?.emoji ?? "🧾", groupName: groupName(x.group_id), amountCentavos: x.amount_centavos }));
@@ -150,7 +150,7 @@ export default async function Dashboard() {
               return (
                 <li key={g.id} className="card flex items-center pr-1 transition hover:shadow-lift">
                   <Link href={`/groups/${g.id}`} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-4 p-4">
-                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-forest-50 text-2xl" aria-hidden>{c?.emoji ?? "👥"}</span>
+                    <GroupAvatar name={g.name} photoUrl={g.photo_url} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-bold">{g.name}</span>
                       <span className="block text-xs text-charcoal-400">{c?.label ?? "Group"}</span>

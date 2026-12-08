@@ -19,6 +19,7 @@ npm run dev                     # http://localhost:3000
    Then run `supabase/migrations/0002_pending_bills_multi_payer.sql` (pending bills, several payers, "covered by"). Run it BEFORE deploying code that uses it; it is additive and safe to re-run.
    Then run `supabase/migrations/0003_payment_methods.sql` (payment methods, QR codes, receipts; private storage buckets).
    Then run `supabase/migrations/0004_favorites_simple_categories.sql` (favorites + the 6 simple categories; existing items are remapped).
+   Then run `supabase/migrations/0005_group_photos.sql` (group photos). Run it before deploying code that uses it.
 3. **Authentication → URL Configuration**: set *Site URL* to your deployed URL (and add `http://localhost:3000/auth/callback` and `https://YOUR-DOMAIN/auth/callback` to *Redirect URLs*).
 4. **Authentication → Providers → Email**: keep email confirmation on for production.
 5. **Settings → API**: copy the Project URL and the **anon** key into `.env.local`.

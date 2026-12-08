@@ -16,6 +16,8 @@ export interface Group {
   id: string;
   name: string;
   description: string | null;
+  /** Missing until migration 0005 is applied. */
+  photo_url?: string | null;
   category_id: number | null;
   invite_code: string;
   created_by: string;
