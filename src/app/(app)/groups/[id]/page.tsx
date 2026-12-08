@@ -8,6 +8,8 @@ import { Avatar, BackLink, EmptyState, Money, ProgressBar, StatusChip, timeAgo }
 import { AutoRefresh } from "@/components/auto-refresh";
 import { displayName } from "@/lib/types";
 import { PayBillButton } from "./pay-bill";
+import { PayFlow } from "./pay-flow";
+import { getPaymentMethods, signProofs } from "@/lib/payment-data";
 import { InvitePanel, MemberActions, PayButton, PaymentWatcher, PendingActions, ReminderButton, SettledCelebration, type ClaimInfo } from "./group-client";
 
 export const dynamic = "force-dynamic";
@@ -50,6 +52,11 @@ export default async function GroupPage({
   const cat = cats.find((c) => c.id === group.category_id);
 
   const records = expenses.map(toRecord);
+  const [allMethods, proofUrls] = await Promise.all([
+    getPaymentMethods(sb, members.map((m) => m.user_id).filter((id) => id !== me)),
+    signProofs(sb, settlements.map((s) => s.receipt_path).filter((p): p is string => !!p)),
+  ]);
+  const methodsOf = (uid: string) => allMethods.filter((m) => m.user_id === uid);
   const settleRecs = settlements.map((s) => ({ fromUser: s.from_user, toUser: s.to_user, amountCentavos: s.amount_centavos, status: s.status }));
   const net = computeNetBalances(records, settleRecs);
   const transfers = planSettlements(records, settleRecs);
@@ -250,13 +257,18 @@ export default async function GroupPage({
                               marked {timeAgo(claim.created_at)}{claim.method ? ` · ${claim.method}` : ""}
                             </span>
                           )}
+                          {claim && claim.receipt_path && proofUrls.get(claim.receipt_path!) && (
+                            <a href={proofUrls.get(claim.receipt_path!)} target="_blank" rel="noopener noreferrer" className="text-xs font-bold text-forest underline">
+                              View receipt
+                            </a>
+                          )}
                         </span>
                       </span>
 
                       {claim ? (
                         <PendingActions groupId={group.id} settlementId={claim.id} isReceiver={claim.to_user === me} isCreator={claim.created_by === me} />
                       ) : t.from === me ? (
-                        <PayButton groupId={group.id} to={t.to} toName={displayName(profileOf(t.to))} amountCentavos={t.amountCentavos} />
+                        <PayFlow groupId={group.id} to={t.to} toName={displayName(profileOf(t.to))} amountCentavos={t.amountCentavos} methods={methodsOf(t.to)} />
                       ) : t.to === me ? (
                         <ReminderButton groupId={group.id} to={t.from} toName={displayName(profileOf(t.from))} amountCentavos={t.amountCentavos} />
                       ) : null}
@@ -277,7 +289,12 @@ export default async function GroupPage({
                     <span className="min-w-0 flex-1 text-sm">
                       <strong>{nameOf(s.from_user)}</strong> says they paid <strong>{nameOf(s.to_user)}</strong>{" "}
                       <Money centavos={s.amount_centavos} className="font-bold" />
-                      <span className="mt-1.5 block"><StatusChip status="waiting" /></span>
+                      <span className="mt-1.5 flex flex-wrap items-center gap-2">
+                        <StatusChip status="waiting" />
+                        {s.receipt_path && proofUrls.get(s.receipt_path!) && (
+                          <a href={proofUrls.get(s.receipt_path!)} target="_blank" rel="noopener noreferrer" className="text-xs font-bold text-forest underline">View receipt</a>
+                        )}
+                      </span>
                     </span>
                     <PendingActions groupId={group.id} settlementId={s.id} isReceiver={s.to_user === me} isCreator={s.created_by === me} />
                   </li>

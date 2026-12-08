@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Credit, PageHeader } from "@/components/ui";
 import { SettingsForm } from "./settings-form";
 import { signOut } from "@/app/actions";
+import Link from "next/link";
 
 export const metadata = { title: "Account" };
 export const dynamic = "force-dynamic";
@@ -29,6 +30,14 @@ export default async function Settings() {
           gcash_number: profile?.gcash_number ?? "",
         }}
       />
+      <Link href="/settings/payment-methods" className="card mt-4 flex items-center gap-3 p-4 transition hover:shadow-lift">
+        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gold-50 text-xl" aria-hidden>💳</span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-bold">Payment methods</span>
+          <span className="block text-xs text-charcoal-400">GCash, Maya and bank QR codes</span>
+        </span>
+        <span aria-hidden className="text-charcoal-300">→</span>
+      </Link>
       <form action={signOut} className="mt-6">
         <button className="btn btn-danger w-full">Log out</button>
       </form>
