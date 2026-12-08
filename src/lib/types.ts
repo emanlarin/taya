@@ -62,6 +62,8 @@ export interface Settlement {
   created_by: string;
   created_at: string;
   responded_at: string | null;
+  payment_method_id?: string | null;
+  receipt_path?: string | null;
 }
 
 export interface Notification {

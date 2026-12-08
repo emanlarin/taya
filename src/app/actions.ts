@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { draftToSplit, type ExpenseDraft } from "@/lib/expense-draft";
 import { SplitError, toCentavos, MoneyError } from "@/lib/engine";
+import { IMAGE_TYPES, MAX_PROOF_BYTES, MAX_QR_BYTES, PROVIDERS, sniffImage } from "@/lib/payment-providers";
 
 export interface ActionState {
   error?: string;
@@ -325,4 +326,139 @@ export async function parsePesos(v: string): Promise<number | null> {
   } catch {
     return null;
   }
+}
+
+// ---------------------------------------------------------------- payment methods
+async function validImage(file: File, maxBytes: number): Promise<{ ext: string; bytes: Uint8Array } | { error: string }> {
+  if (!IMAGE_TYPES.includes(file.type)) return { error: "Please use a PNG, JPG or WebP image." };
+  if (file.size > maxBytes) return { error: `Image must be ${Math.round(maxBytes / 1024 / 1024)}MB or smaller.` };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const kind = sniffImage(bytes);
+  if (!kind) return { error: "That file doesn't look like a real image." };
+  return { ext: kind, bytes };
+}
+
+/** Add or edit one of MY payment methods. The QR is stored untouched in a private bucket. */
+export async function savePaymentMethod(_: ActionState, form: FormData): Promise<ActionState> {
+  const sb = createClient();
+  const {
+    data: { user },
+  } = await sb.auth.getUser();
+  if (!user) redirect("/login");
+
+  const id = String(form.get("id") ?? "") || null;
+  const provider = String(form.get("provider") ?? "");
+  if (!PROVIDERS.some((p) => p.id === provider)) return { error: "Pick a payment app or bank." };
+  const account_name = String(form.get("account_name") ?? "").trim() || null;
+  const account_identifier = String(form.get("account_identifier") ?? "").trim() || null;
+  const description = String(form.get("description") ?? "").trim() || null;
+  const removeQr = form.get("remove_qr") === "1";
+  const makeDefault = form.get("is_default") === "on";
+
+  let existingQr: string | null = null;
+  if (id) {
+    const { data: row } = await sb.from("payment_methods").select("qr_path").eq("id", id).eq("user_id", user.id).maybeSingle();
+    if (!row) return { error: "Couldn't find that payment method." };
+    existingQr = row.qr_path;
+  }
+
+  let qr_path: string | null = removeQr ? null : existingQr;
+  const file = form.get("qr");
+  let uploaded: string | null = null;
+  if (file instanceof File && file.size > 0) {
+    const v = await validImage(file, MAX_QR_BYTES);
+    if ("error" in v) return { error: v.error };
+    uploaded = `${user.id}/${crypto.randomUUID()}.${v.ext}`;
+    const up = await sb.storage.from("payment-qr").upload(uploaded, v.bytes, { contentType: file.type, upsert: false });
+    if (up.error) return { error: "Couldn't upload the QR code. Try again." };
+    qr_path = uploaded;
+  }
+  if (!qr_path && !account_identifier) return { error: "Add a QR code or an account number so people can pay you." };
+
+  const payload = { provider, account_name, account_identifier, description, qr_path, ...(makeDefault ? { is_default: true } : {}) };
+  const res = id
+    ? await sb.from("payment_methods").update(payload).eq("id", id).eq("user_id", user.id)
+    : await sb.from("payment_methods").insert({ ...payload, user_id: user.id });
+  if (res.error) {
+    if (uploaded) await sb.storage.from("payment-qr").remove([uploaded]);
+    return { error: res.error.message.includes("payment_methods") && res.error.message.includes("does not exist") ? "Database update needed (run migration 0003)." : "Couldn't save. Try again." };
+  }
+  // tidy: drop the replaced / removed QR file
+  if (existingQr && existingQr !== qr_path) await sb.storage.from("payment-qr").remove([existingQr]);
+  revalidatePath("/settings/payment-methods");
+  revalidatePath("/groups", "layout");
+  return { ok: id ? "Saved." : "Payment method added." };
+}
+
+export async function deletePaymentMethod(id: string): Promise<ActionState> {
+  const sb = createClient();
+  const { data } = await sb.from("payment_methods").delete().eq("id", id).select("qr_path");
+  if (!data || data.length === 0) return { error: "Couldn't delete it." };
+  const path = data[0].qr_path as string | null;
+  if (path) await sb.storage.from("payment-qr").remove([path]);
+  revalidatePath("/settings/payment-methods");
+  revalidatePath("/groups", "layout");
+  return { ok: "Deleted." };
+}
+
+export async function setDefaultPaymentMethod(id: string): Promise<ActionState> {
+  const sb = createClient();
+  const { data, error } = await sb.from("payment_methods").update({ is_default: true }).eq("id", id).select("id");
+  if (error || !data?.length) return { error: "Couldn't set the default." };
+  revalidatePath("/settings/payment-methods");
+  return { ok: "Default updated." };
+}
+
+/**
+ * Payer: "I've paid". Creates ONE pending claim (the existing settlement flow), optionally with the
+ * method used and a receipt. Nothing changes in balances until the receiver confirms.
+ */
+export async function submitPayment(_: ActionState, form: FormData): Promise<ActionState> {
+  const sb = createClient();
+  const {
+    data: { user },
+  } = await sb.auth.getUser();
+  if (!user) redirect("/login");
+
+  const groupId = String(form.get("group_id") ?? "");
+  const toUser = String(form.get("to_user") ?? "");
+  const methodId = String(form.get("method_id") ?? "") || null;
+  const amount = Number(form.get("amount_centavos"));
+  const methodLabel = String(form.get("method_label") ?? "").slice(0, 40) || null;
+  if (!groupId || !toUser || !Number.isInteger(amount) || amount <= 0) return { error: "Invalid payment." };
+
+  let proof: { ext: string; bytes: Uint8Array; type: string } | null = null;
+  const file = form.get("receipt");
+  if (file instanceof File && file.size > 0) {
+    const v = await validImage(file, MAX_PROOF_BYTES);
+    if ("error" in v) return { error: v.error };
+    proof = { ...v, type: file.type };
+  }
+
+  const { data: existing } = await sb
+    .from("settlements").select("id").eq("group_id", groupId).eq("from_user", user.id).eq("to_user", toUser).eq("status", "pending").limit(1);
+  if (existing && existing.length > 0) return { error: "You already marked this as paid. Waiting for them to confirm." };
+
+  const { data: row, error } = await sb
+    .from("settlements")
+    .insert({ group_id: groupId, from_user: user.id, to_user: toUser, amount_centavos: amount, method: methodLabel, created_by: user.id, status: "pending" })
+    .select("id")
+    .single();
+  if (error || !row) return { error: "Couldn't mark it as paid. Try again." };
+
+  let warn = "";
+  if (proof) {
+    const path = `${row.id}/${crypto.randomUUID()}.${proof.ext}`;
+    const up = await sb.storage.from("payment-proofs").upload(path, proof.bytes, { contentType: proof.type, upsert: false });
+    if (up.error) warn = " (the receipt couldn't be uploaded)";
+    else {
+      const at = await sb.rpc("attach_payment_proof", { p_settlement: row.id, p_method: methodId, p_receipt: path });
+      if (at.error) warn = " (the receipt couldn't be attached)";
+    }
+  } else if (methodId) {
+    await sb.rpc("attach_payment_proof", { p_settlement: row.id, p_method: methodId, p_receipt: null });
+  }
+  revalidatePath(`/groups/${groupId}`);
+  revalidatePath("/dashboard");
+  return { ok: `Marked as paid${warn}` };
 }
