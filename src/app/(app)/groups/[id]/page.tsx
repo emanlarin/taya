@@ -7,6 +7,7 @@ import { payerLabel, toRecord } from "@/lib/expense-records";
 import { Avatar, BackLink, EmptyState, Money, ProgressBar, StatusChip, timeAgo } from "@/components/ui";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { displayName } from "@/lib/types";
+import { FavoriteButton } from "@/components/favorites";
 import { PayBillButton } from "./pay-bill";
 import { PayFlow } from "./pay-flow";
 import { getPaymentMethods, signProofs } from "@/lib/payment-data";
@@ -109,9 +110,12 @@ export default async function GroupPage({
             <h1 className="mt-1 break-words font-display text-2xl font-extrabold sm:text-4xl">{group.name}</h1>
             {group.description && <p className="mt-1 text-sm text-ivory/80">{group.description}</p>}
           </div>
-          <Link href={`/groups/${group.id}/expenses/new`} className="btn shrink-0 bg-gold text-charcoal hover:bg-gold-300">
-            + Expense
-          </Link>
+          <div className="flex shrink-0 items-center gap-1">
+            <FavoriteButton kind="group" id={group.id} label={group.name} className="text-ivory hover:!bg-ivory/10" />
+            <Link href={`/groups/${group.id}/expenses/new`} className="btn bg-gold text-charcoal hover:bg-gold-300">
+              + Expense
+            </Link>
+          </div>
         </div>
         <dl className="mt-5 grid grid-cols-2 gap-3 text-sm">
           <div className="rounded-2xl bg-ivory/10 p-3">
@@ -181,8 +185,8 @@ export default async function GroupPage({
               {expenses.map((e) => {
                 const mine = e.splits.find((s) => s.user_id === me)?.share_centavos;
                 return (
-                  <li key={e.id}>
-                    <Link href={`/groups/${group.id}/expenses/${e.id}`} className="flex items-center gap-3 p-4 hover:bg-forest-50/50">
+                  <li key={e.id} className="flex items-center pr-1">
+                    <Link href={`/groups/${group.id}/expenses/${e.id}`} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 p-4 hover:bg-forest-50/50">
                       <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-forest-50 text-xl" aria-hidden>
                         {cats.find((c) => c.id === e.category_id)?.emoji ?? "🧾"}
                       </span>
@@ -202,6 +206,7 @@ export default async function GroupPage({
                         </span>
                       </span>
                     </Link>
+                    <FavoriteButton kind="expense" id={e.id} label={e.name} />
                   </li>
                 );
               })}

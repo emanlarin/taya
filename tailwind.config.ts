@@ -6,23 +6,18 @@ import type { Config } from "tailwindcss";
  * terracotta clay (palayok), and the gold of a Philippine sunrise.
  */
 const config: Config = {
+  darkMode: "class",
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        ivory: { DEFAULT: "#FAF6EC", 50: "#FDFBF6", 100: "#FAF6EC", 200: "#F2EBD9", 300: "#E6DCC2" },
-        forest: {
-          DEFAULT: "#1F4D3A",
-          50: "#EAF1EC", 100: "#D3E3D9", 200: "#A7C7B3", 300: "#6FA086",
-          400: "#3F7A5F", 500: "#1F4D3A", 600: "#183E2E", 700: "#122F23", 800: "#0C2018",
-        },
-        terracotta: {
-          DEFAULT: "#C4553A",
-          50: "#FBEDE8", 100: "#F5D5CA", 200: "#E9A998", 300: "#DC7D63",
-          400: "#CF6648", 500: "#C4553A", 600: "#A44329", 700: "#7F331F",
-        },
-        gold: { DEFAULT: "#E3B341", 50: "#FDF6E1", 100: "#F9E8B4", 300: "#EDC96A", 500: "#E3B341", 700: "#A8801A" },
-        charcoal: { DEFAULT: "#26231F", 400: "#6B655B", 500: "#4B463F", 300: "#9A9387", 200: "#C9C2B3" },
+        // Palette lives in CSS variables (globals.css) so Light / Dark / System can swap it.
+        ivory: { DEFAULT: "rgb(var(--ivory-default) / <alpha-value>)", "50": "rgb(var(--ivory-50) / <alpha-value>)", "100": "rgb(var(--ivory-100) / <alpha-value>)", "200": "rgb(var(--ivory-200) / <alpha-value>)", "300": "rgb(var(--ivory-300) / <alpha-value>)" },
+        forest: { DEFAULT: "rgb(var(--forest-default) / <alpha-value>)", "50": "rgb(var(--forest-50) / <alpha-value>)", "100": "rgb(var(--forest-100) / <alpha-value>)", "200": "rgb(var(--forest-200) / <alpha-value>)", "300": "rgb(var(--forest-300) / <alpha-value>)", "400": "rgb(var(--forest-400) / <alpha-value>)", "500": "rgb(var(--forest-500) / <alpha-value>)", "600": "rgb(var(--forest-600) / <alpha-value>)", "700": "rgb(var(--forest-700) / <alpha-value>)", "800": "rgb(var(--forest-800) / <alpha-value>)" },
+        terracotta: { DEFAULT: "rgb(var(--terracotta-default) / <alpha-value>)", "50": "rgb(var(--terracotta-50) / <alpha-value>)", "100": "rgb(var(--terracotta-100) / <alpha-value>)", "200": "rgb(var(--terracotta-200) / <alpha-value>)", "300": "rgb(var(--terracotta-300) / <alpha-value>)", "400": "rgb(var(--terracotta-400) / <alpha-value>)", "500": "rgb(var(--terracotta-500) / <alpha-value>)", "600": "rgb(var(--terracotta-600) / <alpha-value>)", "700": "rgb(var(--terracotta-700) / <alpha-value>)" },
+        gold: { DEFAULT: "rgb(var(--gold-default) / <alpha-value>)", "50": "rgb(var(--gold-50) / <alpha-value>)", "100": "rgb(var(--gold-100) / <alpha-value>)", "300": "rgb(var(--gold-300) / <alpha-value>)", "500": "rgb(var(--gold-500) / <alpha-value>)", "700": "rgb(var(--gold-700) / <alpha-value>)" },
+        charcoal: { DEFAULT: "rgb(var(--charcoal-default) / <alpha-value>)", "400": "rgb(var(--charcoal-400) / <alpha-value>)", "500": "rgb(var(--charcoal-500) / <alpha-value>)", "300": "rgb(var(--charcoal-300) / <alpha-value>)", "200": "rgb(var(--charcoal-200) / <alpha-value>)" },
+        white: "rgb(var(--white-default) / <alpha-value>)",
       },
       fontFamily: {
         sans: ["'Plus Jakarta Sans Variable'", "system-ui", "sans-serif"],

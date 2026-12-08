@@ -3,6 +3,7 @@ import { Credit, PageHeader } from "@/components/ui";
 import { SettingsForm } from "./settings-form";
 import { signOut } from "@/app/actions";
 import Link from "next/link";
+import { ThemeSegmented } from "@/components/theme-controls";
 
 export const metadata = { title: "Account" };
 export const dynamic = "force-dynamic";
@@ -30,6 +31,11 @@ export default async function Settings() {
           gcash_number: profile?.gcash_number ?? "",
         }}
       />
+      <section className="card mt-4 p-4" aria-label="Appearance">
+        <h2 className="mb-3 font-bold">Appearance</h2>
+        <ThemeSegmented />
+        <p className="hint">System follows your phone or computer. Your choice is remembered on this device.</p>
+      </section>
       <Link href="/settings/payment-methods" className="card mt-4 flex items-center gap-3 p-4 transition hover:shadow-lift">
         <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gold-50 text-xl" aria-hidden>💳</span>
         <span className="min-w-0 flex-1">

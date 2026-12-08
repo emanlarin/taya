@@ -5,7 +5,8 @@ import { payerLabel, toRecord } from "@/lib/expense-records";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { Avatar, EmptyState, Money } from "@/components/ui";
 import { displayName, type Category, type Expense, type Group, type Profile, type Settlement } from "@/lib/types";
-import { fetchExpenses, getCategories } from "@/lib/data";
+import { fetchExpenses, getCategories, getFavoriteKeys } from "@/lib/data";
+import { FavoriteButton, FavoritesSection } from "@/components/favorites";
 
 export const metadata = { title: "Home" };
 export const dynamic = "force-dynamic";
@@ -18,10 +19,11 @@ export default async function Dashboard() {
   const me = user!.id;
 
   // RLS guarantees we only ever receive groups/expenses the user belongs to.
-  const [{ data: groupsRaw }, cats, { data: profile }] = await Promise.all([
+  const [{ data: groupsRaw }, cats, { data: profile }, favKeys] = await Promise.all([
     sb.from("groups").select("*").is("archived_at", null).order("created_at", { ascending: false }),
     getCategories(sb),
     sb.from("profiles").select("id, full_name, nickname, avatar_url").eq("id", me).maybeSingle(),
+    getFavoriteKeys(sb),
   ]);
   const groups = (groupsRaw ?? []) as Group[];
   const ids = groups.map((g) => g.id);
@@ -71,6 +73,11 @@ export default async function Dashboard() {
   const recentSettlements = settlements.filter((s) => s.status === "confirmed").slice(0, 4);
   const pendingForMe = settlements.filter((s) => s.status === "pending" && s.to_user === me);
 
+  const favGroups = groups.map((g) => ({ id: g.id, name: g.name, emoji: catOf(g.category_id)?.emoji ?? "👥", sub: catOf(g.category_id)?.label ?? "Group" }));
+  const favExpenses = expenses
+    .filter((x) => favKeys.includes(`expense:${x.id}`))
+    .map((x) => ({ id: x.id, groupId: x.group_id, name: x.name, emoji: catOf(x.category_id)?.emoji ?? "🧾", groupName: groupName(x.group_id), amountCentavos: x.amount_centavos }));
+
   return (
     <div className="space-y-8">
       <AutoRefresh seconds={40} />
@@ -116,6 +123,16 @@ export default async function Dashboard() {
         </div>
       )}
 
+      {favKeys.length > 0 && (
+        <section aria-label="Favorites">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="font-display text-xl font-extrabold text-forest">⭐ Favorites</h2>
+            <Link href="/favorites" className="inline-flex min-h-[44px] items-center text-sm font-bold text-forest">See all</Link>
+          </div>
+          <FavoritesSection groups={favGroups} expenses={favExpenses} compact />
+        </section>
+      )}
+
       {/* Groups */}
       <section>
         <h2 className="mb-3 font-display text-xl font-extrabold text-forest">Active groups</h2>
@@ -131,8 +148,8 @@ export default async function Dashboard() {
               const net = groupNet.get(g.id) ?? 0;
               const c = catOf(g.category_id);
               return (
-                <li key={g.id}>
-                  <Link href={`/groups/${g.id}`} className="card flex items-center gap-4 p-4 transition hover:shadow-lift">
+                <li key={g.id} className="card flex items-center pr-1 transition hover:shadow-lift">
+                  <Link href={`/groups/${g.id}`} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-4 p-4">
                     <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-forest-50 text-2xl" aria-hidden>{c?.emoji ?? "👥"}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-bold">{g.name}</span>
@@ -147,6 +164,7 @@ export default async function Dashboard() {
                       )}
                     </span>
                   </Link>
+                  <FavoriteButton kind="group" id={g.id} label={g.name} />
                 </li>
               );
             })}

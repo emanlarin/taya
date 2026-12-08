@@ -1,16 +1,16 @@
 "use client";
 
-import { useTransition } from "react";
-import { deleteExpense } from "@/app/actions";
+import { useRouter } from "next/navigation";
+import { removeExpense } from "@/app/actions";
 import { useUi } from "@/components/feedback";
 
+/** Optimistic: leaves the page right away; if the server refuses, you're brought back with an explanation. */
 export function DeleteExpenseButton({ groupId, expenseId }: { groupId: string; expenseId: string }) {
-  const [pending, start] = useTransition();
+  const router = useRouter();
   const ui = useUi();
   return (
     <button
       className="btn btn-danger flex-1"
-      disabled={pending}
       onClick={async () => {
         const ok = await ui.confirm({
           title: "Delete this expense?",
@@ -18,10 +18,19 @@ export function DeleteExpenseButton({ groupId, expenseId }: { groupId: string; e
           confirmLabel: "Delete",
           danger: true,
         });
-        if (ok) start(() => deleteExpense(groupId, expenseId));
+        if (!ok) return;
+        router.replace(`/groups/${groupId}`);
+        ui.toast("Expense deleted.", "info");
+        const r = await removeExpense(groupId, expenseId);
+        if (r.error) {
+          ui.toast(r.error, "error");
+          router.replace(`/groups/${groupId}/expenses/${expenseId}`); // roll back
+        } else {
+          router.refresh();
+        }
       }}
     >
-      {pending ? "Deleting…" : "Delete"}
+      Delete
     </button>
   );
 }

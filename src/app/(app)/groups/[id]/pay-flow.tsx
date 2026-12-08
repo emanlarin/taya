@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { submitPayment } from "@/app/actions";
 import { formatPHP } from "@/lib/engine";
 import { useUi } from "@/components/feedback";
@@ -31,7 +32,8 @@ export function PayFlow({
   const [receipt, setReceipt] = useState<File | null>(null);
   const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
   const [fileErr, setFileErr] = useState<string | null>(null);
-  const [busy, start] = useTransition();
+  const [sent, setSent] = useState(false);
+  const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const ui = useUi();
 
@@ -80,16 +82,30 @@ export function PayFlow({
     fd.set("method_label", method ? providerOf(method.provider).label : "Cash / other");
     if (method) fd.set("method_id", method.id);
     if (receipt) fd.set("receipt", receipt);
-    start(async () => {
-      const r = await submitPayment({}, fd);
-      if (r.error) return ui.toast(r.error, "error");
-      setOpen(false);
-      setStep("pay");
-      ui.confetti("paid");
-      ui.toast(`Nice! Waiting for ${toName} to confirm.`);
+    // Optimistic: show "sent" right away, sync in the background, roll back if the server says no.
+    setSent(true);
+    setOpen(false);
+    setStep("pay");
+    ui.confetti("paid");
+    ui.toast(`Nice! Waiting for ${toName} to confirm.`);
+    submitPayment({}, fd).then((r) => {
+      if (r.error) {
+        setSent(false);
+        setOpen(true);
+        ui.toast(r.error, "error");
+      } else {
+        router.refresh();
+      }
     });
   }
 
+  if (sent) {
+    return (
+      <span className="anim-pop inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-gold-50 px-4 text-sm font-bold text-gold-700">
+        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-gold" aria-hidden /> Sent · waiting for {toName}
+      </span>
+    );
+  }
   if (!open) {
     return (
       <button className="btn btn-primary !py-2" onClick={() => setOpen(true)}>
@@ -127,13 +143,13 @@ export function PayFlow({
               </div>
 
               {method && (
-                <div className="mt-3 rounded-2xl bg-white p-4 text-center">
+                <div className="mt-3 rounded-2xl bg-[#ffffff] p-4 text-center text-[#26231f] force-light">
                   {method.qrUrl ? (
                     <>
                       {/* Shown as-is: no crop, no recolor. Large and on white for reliable scanning. */}
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={method.qrUrl} alt={`${providerOf(method.provider).label} QR code of ${toName}`}
-                        className="mx-auto aspect-square w-full max-w-[280px] bg-white object-contain" />
+                        className="mx-auto aspect-square w-full max-w-[280px] bg-[#ffffff] object-contain" />
                       <button type="button" className="btn btn-outline mt-3 w-full" onClick={() => saveQr(method)}>⬇ Save QR image</button>
                       <p className="hint">On the same phone? Save the image, then open your app and choose &quot;Upload QR&quot;. Or scan this from another device.</p>
                     </>
@@ -144,13 +160,13 @@ export function PayFlow({
                     {method.account_name && (
                       <div className="flex items-center justify-between gap-2">
                         <span className="min-w-0 truncate"><span className="text-xs text-charcoal-400">Name </span><strong>{method.account_name}</strong></span>
-                        <button className="btn btn-outline !min-h-[36px] !px-3 !py-1" onClick={() => copy(method.account_name!, "Name")}>Copy</button>
+                        <button className="btn btn-outline !px-3" onClick={() => copy(method.account_name!, "Name")}>Copy</button>
                       </div>
                     )}
                     {method.account_identifier && (
                       <div className="flex items-center justify-between gap-2">
                         <span className="min-w-0 truncate"><span className="text-xs text-charcoal-400">{providerOf(method.provider).idLabel} </span><strong className="tabular-nums">{method.account_identifier}</strong></span>
-                        <button className="btn btn-outline !min-h-[36px] !px-3 !py-1" onClick={() => copy(method.account_identifier!, "Number")}>Copy</button>
+                        <button className="btn btn-outline !px-3" onClick={() => copy(method.account_identifier!, "Number")}>Copy</button>
                       </div>
                     )}
                     {method.description && <p className="text-xs text-charcoal-400">{method.description}</p>}
@@ -180,13 +196,13 @@ export function PayFlow({
           {receiptUrl && !fileErr && (
             <div className="mt-2 flex items-start gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={receiptUrl} alt="Receipt preview" className="h-28 w-auto rounded-xl border border-ivory-300 bg-white object-contain" />
+              <img src={receiptUrl} alt="Receipt preview" className="h-28 w-auto rounded-xl border border-ivory-300 bg-[#ffffff] object-contain" />
               <button className="btn btn-outline !py-2" onClick={() => { setReceipt(null); setReceiptUrl(null); if (fileRef.current) fileRef.current.value = ""; }}>Remove</button>
             </div>
           )}
           <div className="mt-3 flex gap-2">
-            <button className="btn btn-primary flex-1" disabled={busy} onClick={submit}>{busy ? "Sending…" : "Send to " + toName}</button>
-            <button className="btn btn-outline" disabled={busy} onClick={() => setStep("pay")}>Back</button>
+            <button className="btn btn-primary flex-1" onClick={submit}>{"Send to " + toName}</button>
+            <button className="btn btn-outline" onClick={() => setStep("pay")}>Back</button>
           </div>
         </div>
       )}

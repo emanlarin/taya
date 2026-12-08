@@ -3,6 +3,8 @@ import { AppShell } from "@/components/app-shell";
 import { UiProvider } from "@/components/feedback";
 import { createClient } from "@/lib/supabase/server";
 import type { Profile } from "@/lib/types";
+import { FavoritesProvider } from "@/components/favorites";
+import { getFavoriteKeys } from "@/lib/data";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const sb = createClient();
@@ -11,16 +13,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   } = await sb.auth.getUser();
   if (!user) redirect("/login");
 
-  const [{ data: profile }, { count }] = await Promise.all([
+  const [{ data: profile }, { count }, favKeys] = await Promise.all([
     sb.from("profiles").select("id, full_name, nickname, avatar_url").eq("id", user.id).maybeSingle(),
     sb.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
+    getFavoriteKeys(sb),
   ]);
 
   return (
     <UiProvider>
-      <AppShell profile={(profile as Profile) ?? null} unread={count ?? 0}>
-        {children}
-      </AppShell>
+      <FavoritesProvider initial={favKeys}>
+        <AppShell profile={(profile as Profile) ?? null} unread={count ?? 0}>
+          {children}
+        </AppShell>
+      </FavoritesProvider>
     </UiProvider>
   );
 }

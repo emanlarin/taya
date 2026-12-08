@@ -4,6 +4,120 @@
 
 :root {
   color-scheme: light;
+  --ivory-default: 250 246 236;
+  --ivory-50: 253 251 246;
+  --ivory-100: 250 246 236;
+  --ivory-200: 242 235 217;
+  --ivory-300: 230 220 194;
+  --forest-default: 31 77 58;
+  --forest-50: 234 241 236;
+  --forest-100: 211 227 217;
+  --forest-200: 167 199 179;
+  --forest-300: 111 160 134;
+  --forest-400: 63 122 95;
+  --forest-500: 31 77 58;
+  --forest-600: 24 62 46;
+  --forest-700: 18 47 35;
+  --forest-800: 12 32 24;
+  --terracotta-default: 196 85 58;
+  --terracotta-50: 251 237 232;
+  --terracotta-100: 245 213 202;
+  --terracotta-200: 233 169 152;
+  --terracotta-300: 220 125 99;
+  --terracotta-400: 207 102 72;
+  --terracotta-500: 196 85 58;
+  --terracotta-600: 164 67 41;
+  --terracotta-700: 127 51 31;
+  --gold-default: 227 179 65;
+  --gold-50: 253 246 225;
+  --gold-100: 249 232 180;
+  --gold-300: 237 201 106;
+  --gold-500: 227 179 65;
+  --gold-700: 168 128 26;
+  --charcoal-default: 38 35 31;
+  --charcoal-400: 107 101 91;
+  --charcoal-500: 75 70 63;
+  --charcoal-300: 154 147 135;
+  --charcoal-200: 201 194 179;
+  --white-default: 255 255 255;
+}
+/* Dark palette. Hero surfaces (.banig / .force-light) keep the light palette inside so their text stays readable. */
+.dark {
+  color-scheme: dark;
+  --ivory-default: 18 22 20;
+  --ivory-50: 24 29 26;
+  --ivory-100: 18 22 20;
+  --ivory-200: 31 38 34;
+  --ivory-300: 44 53 48;
+  --forest-default: 127 194 159;
+  --forest-50: 27 43 35;
+  --forest-100: 34 58 45;
+  --forest-200: 47 82 64;
+  --forest-300: 79 141 107;
+  --forest-400: 111 174 139;
+  --forest-500: 127 194 159;
+  --forest-600: 150 209 178;
+  --forest-700: 179 223 200;
+  --forest-800: 205 234 219;
+  --terracotta-default: 224 119 92;
+  --terracotta-50: 58 32 25;
+  --terracotta-100: 76 42 33;
+  --terracotta-200: 122 63 48;
+  --terracotta-300: 178 90 67;
+  --terracotta-400: 208 103 76;
+  --terracotta-500: 224 119 92;
+  --terracotta-600: 240 149 127;
+  --terracotta-700: 245 179 162;
+  --gold-default: 227 179 65;
+  --gold-50: 46 39 18;
+  --gold-100: 67 55 26;
+  --gold-300: 107 90 34;
+  --gold-500: 227 179 65;
+  --gold-700: 237 201 106;
+  --charcoal-default: 236 231 218;
+  --charcoal-400: 169 162 148;
+  --charcoal-500: 213 207 192;
+  --charcoal-300: 124 118 107;
+  --charcoal-200: 58 66 61;
+  --white-default: 27 33 30;
+}
+.dark .banig, .dark .force-light {
+  --ivory-default: 250 246 236;
+  --ivory-50: 253 251 246;
+  --ivory-100: 250 246 236;
+  --ivory-200: 242 235 217;
+  --ivory-300: 230 220 194;
+  --forest-default: 31 77 58;
+  --forest-50: 234 241 236;
+  --forest-100: 211 227 217;
+  --forest-200: 167 199 179;
+  --forest-300: 111 160 134;
+  --forest-400: 63 122 95;
+  --forest-500: 31 77 58;
+  --forest-600: 24 62 46;
+  --forest-700: 18 47 35;
+  --forest-800: 12 32 24;
+  --terracotta-default: 196 85 58;
+  --terracotta-50: 251 237 232;
+  --terracotta-100: 245 213 202;
+  --terracotta-200: 233 169 152;
+  --terracotta-300: 220 125 99;
+  --terracotta-400: 207 102 72;
+  --terracotta-500: 196 85 58;
+  --terracotta-600: 164 67 41;
+  --terracotta-700: 127 51 31;
+  --gold-default: 227 179 65;
+  --gold-50: 253 246 225;
+  --gold-100: 249 232 180;
+  --gold-300: 237 201 106;
+  --gold-500: 227 179 65;
+  --gold-700: 168 128 26;
+  --charcoal-default: 38 35 31;
+  --charcoal-400: 107 101 91;
+  --charcoal-500: 75 70 63;
+  --charcoal-300: 154 147 135;
+  --charcoal-200: 201 194 179;
+  --white-default: 255 255 255;
 }
 
 html {
@@ -16,7 +130,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid #1f4d3a;
+  outline: 2px solid rgb(var(--forest-default));
   outline-offset: 2px;
 }
 
@@ -29,10 +143,10 @@ body {
   height: 10px;
   background:
     repeating-linear-gradient(90deg,
-      #c4553a 0 14px, #faf6ec 14px 18px,
-      #e3b341 18px 26px, #faf6ec 26px 30px,
-      #1f4d3a 30px 54px, #faf6ec 54px 58px,
-      #e3b341 58px 66px, #faf6ec 66px 70px);
+      #c4553a 0 14px, rgb(var(--ivory-default)) 14px 18px,
+      #e3b341 18px 26px, rgb(var(--ivory-default)) 26px 30px,
+      #1f4d3a 30px 54px, rgb(var(--ivory-default)) 54px 58px,
+      #e3b341 58px 66px, rgb(var(--ivory-default)) 66px 70px);
 }
 
 /* Banig — woven mat diamonds. Very low contrast, used on hero surfaces. */
@@ -48,21 +162,21 @@ body {
 }
 
 .banig-light {
-  background-color: #faf6ec;
+  background-color: rgb(var(--ivory-default));
   background-image:
-    linear-gradient(135deg, rgba(31,77,58,.045) 25%, transparent 25%),
-    linear-gradient(225deg, rgba(31,77,58,.045) 25%, transparent 25%),
-    linear-gradient(45deg, rgba(31,77,58,.045) 25%, transparent 25%),
-    linear-gradient(315deg, rgba(31,77,58,.045) 25%, transparent 25%);
+    linear-gradient(135deg, rgb(var(--forest-default) / .06) 25%, transparent 25%),
+    linear-gradient(225deg, rgb(var(--forest-default) / .06) 25%, transparent 25%),
+    linear-gradient(45deg, rgb(var(--forest-default) / .06) 25%, transparent 25%),
+    linear-gradient(315deg, rgb(var(--forest-default) / .06) 25%, transparent 25%);
   background-size: 32px 32px;
   background-position: 16px 0, 16px 0, 0 0, 0 0;
 }
 
 /* Capiz — translucent shell panes: warm, soft, lightly bordered (not glassmorphism blur-fest). */
 .capiz {
-  background: rgba(253, 251, 246, 0.86);
+  background: rgb(var(--ivory-50) / 0.86);
   backdrop-filter: blur(10px);
-  border: 1px solid rgba(31, 77, 58, 0.1);
+  border: 1px solid rgb(var(--forest-default) / 0.1);
 }
 
 @layer components {
@@ -84,7 +198,7 @@ body {
   .label { @apply mb-1.5 block text-sm font-semibold text-charcoal-500; }
   .hint { @apply mt-1 text-xs text-charcoal-400; }
 
-  .chip { @apply inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition min-h-[36px]; }
+  .chip { @apply inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-medium transition active:scale-[0.97] min-h-[44px]; }
   .chip-off { @apply border-charcoal-200 bg-ivory-50 text-charcoal-400 hover:border-forest-300; }
   .chip-on { @apply border-forest bg-forest-50 text-forest; }
 }
@@ -92,7 +206,17 @@ body {
 /* ---- Motion ---- */
 @keyframes fade-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes pop { from { opacity: 0; transform: scale(.94) translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes slide-in { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 .anim-fade-up { animation: fade-up .38s cubic-bezier(.2,.8,.2,1) both; }
+.anim-slide { animation: slide-in .28s cubic-bezier(.2,.8,.2,1) both; }
+/* Skeleton block: soft moving highlight, works in light and dark */
+.skeleton {
+  border-radius: 1rem;
+  background: linear-gradient(90deg, rgb(var(--ivory-200)) 25%, rgb(var(--ivory-300)) 37%, rgb(var(--ivory-200)) 63%);
+  background-size: 400% 100%;
+  animation: shimmer 1.6s ease-in-out infinite;
+}
 .anim-pop { animation: pop .2s cubic-bezier(.2,.8,.2,1) both; }
 html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) {

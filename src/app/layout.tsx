@@ -17,14 +17,23 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1F4D3A",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#1F4D3A" },
+    { media: "(prefers-color-scheme: dark)", color: "#121614" },
+  ],
   width: "device-width",
   initialScale: 1,
 };
 
+import { THEME_SCRIPT } from "@/lib/theme";
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        {/* Applies the saved theme before first paint so there is no light/dark flash. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="font-sans">{children}</body>
     </html>
   );

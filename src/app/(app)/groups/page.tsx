@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getCategories } from "@/lib/data";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { JoinForm } from "@/components/join-form";
+import { FavoriteButton } from "@/components/favorites";
 import type { Group } from "@/lib/types";
 
 export const metadata = { title: "Groups" };
@@ -29,10 +30,10 @@ export default async function GroupsPage({ searchParams }: { searchParams: { pic
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
           {groups.map((g) => (
-            <li key={g.id}>
+            <li key={g.id} className="card flex items-center pr-1 transition hover:shadow-lift">
               <Link
                 href={picking ? `/groups/${g.id}/expenses/new` : `/groups/${g.id}`}
-                className="card flex items-center gap-4 p-4 transition hover:shadow-lift"
+                className="flex min-h-[44px] min-w-0 flex-1 items-center gap-4 p-4"
               >
                 <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-forest-50 text-2xl" aria-hidden>
                   {cats.find((c) => c.id === g.category_id)?.emoji ?? "👥"}
@@ -42,6 +43,7 @@ export default async function GroupsPage({ searchParams }: { searchParams: { pic
                   {g.description && <span className="block truncate text-xs text-charcoal-400">{g.description}</span>}
                 </span>
               </Link>
+              {!picking && <FavoriteButton kind="group" id={g.id} label={g.name} />}
             </li>
           ))}
         </ul>

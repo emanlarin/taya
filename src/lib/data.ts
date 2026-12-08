@@ -38,9 +38,23 @@ export async function fetchExpenses(
   return { expenses: ((legacy.data ?? []) as unknown as RawExpense[]).map(normalizeExpense), upgraded: false };
 }
 
+const CATEGORY_ORDER = ["food", "accommodation", "transportation", "groceries", "entertainment", "others"];
+
+/** The six simple categories, always in the same order. */
 export async function getCategories(sb: SupabaseClient): Promise<Category[]> {
   const { data } = await sb.from("categories").select("id,slug,label,emoji").order("id");
-  return (data ?? []) as Category[];
+  const rank = (slug: string) => {
+    const i = CATEGORY_ORDER.indexOf(slug);
+    return i === -1 ? 99 : i;
+  };
+  return ((data ?? []) as Category[]).sort((a, b) => rank(a.slug) - rank(b.slug));
+}
+
+/** "group:<id>" / "expense:<id>" keys. Empty if the favorites table isn't there yet (migration 0004). */
+export async function getFavoriteKeys(sb: SupabaseClient): Promise<string[]> {
+  const { data, error } = await sb.from("favorites").select("kind, target_id").order("created_at", { ascending: false });
+  if (error || !data) return [];
+  return (data as { kind: string; target_id: string }[]).map((f) => `${f.kind}:${f.target_id}`);
 }
 
 export async function getGroupBundle(sb: SupabaseClient, groupId: string) {
