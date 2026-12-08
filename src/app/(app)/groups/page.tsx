@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { getCategories } from "@/lib/data";
-import { EmptyState, PageHeader } from "@/components/ui";
+import { EmptyState, GroupAvatar, PageHeader } from "@/components/ui";
 import { JoinForm } from "@/components/join-form";
 import { FavoriteButton } from "@/components/favorites";
 import { ArchivedGroups } from "./archived-groups";
@@ -15,9 +14,8 @@ export default async function GroupsPage({ searchParams }: { searchParams: { pic
   const {
     data: { user },
   } = await sb.auth.getUser();
-  const [{ data }, cats, { data: archivedRaw }, { data: myRoles }] = await Promise.all([
+  const [{ data }, { data: archivedRaw }, { data: myRoles }] = await Promise.all([
     sb.from("groups").select("*").is("archived_at", null).order("created_at", { ascending: false }),
-    getCategories(sb),
     sb.from("groups").select("*").not("archived_at", "is", null).order("archived_at", { ascending: false }),
     sb.from("group_members").select("group_id, role").eq("user_id", user!.id),
   ]);
@@ -25,7 +23,7 @@ export default async function GroupsPage({ searchParams }: { searchParams: { pic
   const archivedItems = ((archivedRaw ?? []) as Group[]).map((g) => ({
     id: g.id,
     name: g.name,
-    emoji: cats.find((c) => c.id === g.category_id)?.emoji ?? "👥",
+    photoUrl: g.photo_url ?? null,
     archivedAt: g.archived_at ?? g.created_at,
     isOwner: roleOf.get(g.id) === "owner",
   }));
@@ -49,9 +47,7 @@ export default async function GroupsPage({ searchParams }: { searchParams: { pic
                 href={picking ? `/groups/${g.id}/expenses/new` : `/groups/${g.id}`}
                 className="flex min-h-[44px] min-w-0 flex-1 items-center gap-4 p-4"
               >
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-forest-50 text-2xl" aria-hidden>
-                  {cats.find((c) => c.id === g.category_id)?.emoji ?? "👥"}
-                </span>
+                <GroupAvatar name={g.name} photoUrl={g.photo_url} />
                 <span className="min-w-0">
                   <span className="block truncate font-bold">{g.name}</span>
                   {g.description && <span className="block truncate text-xs text-charcoal-400">{g.description}</span>}

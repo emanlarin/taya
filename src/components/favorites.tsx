@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState, useT
 import { useRouter } from "next/navigation";
 import { setFavorite } from "@/app/actions";
 import { useUi } from "@/components/feedback";
-import { Money } from "@/components/ui";
+import { Money, GroupAvatar } from "@/components/ui";
 
 export type FavKind = "group" | "expense";
 const key = (k: FavKind, id: string) => `${k}:${id}`;
@@ -93,7 +93,7 @@ export function FavoriteButton({ kind, id, label, className = "" }: { kind: FavK
   );
 }
 
-export interface FavGroup { id: string; name: string; emoji: string; sub: string }
+export interface FavGroup { id: string; name: string; photoUrl?: string | null; sub: string }
 export interface FavExpense { id: string; groupId: string; name: string; emoji: string; groupName: string; amountCentavos: number }
 
 /** Lists favorites. Filters by the live (optimistic) set, so un-starring removes the row immediately. */
@@ -116,7 +116,7 @@ export function FavoritesSection({ groups, expenses, compact = false }: { groups
           {g.map((x) => (
             <li key={x.id} className="card anim-pop flex items-center pr-1 transition hover:shadow-lift">
               <Link href={`/groups/${x.id}`} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 p-4">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-forest-50 text-xl" aria-hidden>{x.emoji}</span>
+                <GroupAvatar name={x.name} photoUrl={x.photoUrl} size={44} />
                 <span className="min-w-0">
                   <span className="block truncate font-bold">{x.name}</span>
                   <span className="block truncate text-xs text-charcoal-400">{x.sub}</span>

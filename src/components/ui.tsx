@@ -42,6 +42,24 @@ export function Avatar({ profile, size = 36 }: { profile?: Profile | null; size?
   );
 }
 
+/** Group photo, or the group's initials when it has none. */
+export function GroupAvatar({ name, photoUrl, size = 48, className = "" }: { name: string; photoUrl?: string | null; size?: number; className?: string }) {
+  const box = `shrink-0 rounded-2xl ${className}`;
+  if (photoUrl) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={photoUrl} alt="" width={size} height={size} className={`${box} object-cover`} style={{ width: size, height: size }} />;
+  }
+  // first letter or number of the first two words, ignoring emojis and punctuation
+  const initials = name.split(/\s+/).map((w) => w.match(/[\p{L}\p{N}]/u)?.[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
+  const palette = ["bg-forest-100 text-forest", "bg-terracotta-100 text-terracotta-600", "bg-gold-100 text-gold-700"];
+  const idx = [...name].reduce((a, c) => a + c.charCodeAt(0), 0) % palette.length;
+  return (
+    <span aria-hidden className={`${box} inline-flex items-center justify-center font-display font-extrabold ${palette[idx]}`} style={{ width: size, height: size, fontSize: size * 0.36 }}>
+      {initials || "?"}
+    </span>
+  );
+}
+
 export function Money({ centavos, tone, className = "" }: { centavos: number; tone?: "auto" | "none"; className?: string }) {
   const color =
     tone === "auto" ? (centavos > 0 ? "text-forest" : centavos < 0 ? "text-terracotta-600" : "text-charcoal-400") : "";

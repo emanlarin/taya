@@ -5,11 +5,12 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { restoreGroup } from "@/app/actions";
 import { useUi } from "@/components/feedback";
+import { GroupAvatar } from "@/components/ui";
 
 export interface ArchivedItem {
   id: string;
   name: string;
-  emoji: string;
+  photoUrl: string | null;
   archivedAt: string;
   isOwner: boolean;
 }
@@ -45,7 +46,7 @@ export function ArchivedGroups({ items }: { items: ArchivedItem[] }) {
           {shown.map((i) => (
             <li key={i.id} className="anim-pop flex items-center gap-2 pr-3">
               <Link href={`/groups/${i.id}`} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 p-4">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-ivory-200 text-xl opacity-80" aria-hidden>{i.emoji}</span>
+                <GroupAvatar name={i.name} photoUrl={i.photoUrl} size={44} className="opacity-80" />
                 <span className="min-w-0">
                   <span className="block truncate font-bold">{i.name}</span>
                   <span className="block text-xs text-charcoal-400">Archived {new Date(i.archivedAt).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" })}</span>

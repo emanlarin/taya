@@ -1,5 +1,5 @@
 -- ===========================================================================
--- 0005: Group management (archive / restore / delete / leave) with safeguards
+-- 0006: Group management (archive / restore / delete / leave) with safeguards
 -- Needs 0001 + 0002. Safe to re-run.
 --
 -- Rules enforced IN THE DATABASE (the UI only mirrors them):

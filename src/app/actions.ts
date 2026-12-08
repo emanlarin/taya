@@ -108,6 +108,47 @@ export async function createGroup(_: ActionState, form: FormData): Promise<Actio
   redirect(`/groups/${data}?welcome=1`);
 }
 
+/** The public URL of a group photo ends with its storage path: <group_id>/<file>. */
+const groupPhotoPath = (url: string | null | undefined) => url?.split("/group-photos/")[1];
+
+export async function setGroupPhoto(groupId: string, form: FormData): Promise<ActionState> {
+  const sb = createClient();
+  const file = form.get("photo");
+  if (!(file instanceof Blob) || file.size === 0) return { error: "Choose a photo first." };
+  if (file.size > 2 * 1024 * 1024) return { error: "Image must be 2MB or smaller." };
+  const ext = sniffImage(new Uint8Array(await file.slice(0, 16).arrayBuffer()));
+  if (!ext) return { error: "Please upload a JPG, PNG or WebP image." };
+
+  const { data: old, error: readError } = await sb.from("groups").select("photo_url").eq("id", groupId).maybeSingle();
+  if (readError) return { error: "The database needs the latest update (run supabase/migrations/0005), then try again." };
+
+  const path = `${groupId}/${crypto.randomUUID()}.${ext}`;
+  const up = await sb.storage.from("group-photos").upload(path, file, { contentType: ext === "jpg" ? "image/jpeg" : `image/${ext}` });
+  if (up.error) return { error: "Couldn't upload. Only the group owner or an admin can change the photo." };
+
+  const photo_url = sb.storage.from("group-photos").getPublicUrl(path).data.publicUrl;
+  const { data, error } = await sb.from("groups").update({ photo_url }).eq("id", groupId).select("id");
+  if (error || !data?.length) {
+    await sb.storage.from("group-photos").remove([path]);
+    return { error: "Couldn't save the photo. Try again." };
+  }
+  const oldPath = groupPhotoPath(old?.photo_url);
+  if (oldPath) await sb.storage.from("group-photos").remove([oldPath]);
+  revalidatePath("/", "layout");
+  return { ok: "Saved" };
+}
+
+export async function removeGroupPhoto(groupId: string): Promise<ActionState> {
+  const sb = createClient();
+  const { data: old } = await sb.from("groups").select("photo_url").eq("id", groupId).maybeSingle();
+  const { data, error } = await sb.from("groups").update({ photo_url: null }).eq("id", groupId).select("id");
+  if (error || !data?.length) return { error: "Couldn't remove the photo." };
+  const oldPath = groupPhotoPath(old?.photo_url);
+  if (oldPath) await sb.storage.from("group-photos").remove([oldPath]);
+  revalidatePath("/", "layout");
+  return { ok: "Removed" };
+}
+
 export async function joinGroup(_: ActionState, form: FormData): Promise<ActionState> {
   const sb = createClient();
   const code = String(form.get("code") ?? "").trim();
