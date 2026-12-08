@@ -20,13 +20,15 @@ export default async function Dashboard() {
 
   // RLS guarantees we only ever receive groups/expenses the user belongs to.
   const [{ data: groupsRaw }, cats, { data: profile }, favKeys] = await Promise.all([
-    sb.from("groups").select("*").is("archived_at", null).order("created_at", { ascending: false }),
+    sb.from("groups").select("*").order("created_at", { ascending: false }),
     getCategories(sb),
     sb.from("profiles").select("id, full_name, nickname, avatar_url").eq("id", me).maybeSingle(),
     getFavoriteKeys(sb),
   ]);
-  const groups = (groupsRaw ?? []) as Group[];
-  const ids = groups.map((g) => g.id);
+  // Archived groups still count toward what you owe / are owed, so balances never silently disappear.
+  const allGroups = (groupsRaw ?? []) as Group[];
+  const groups = allGroups.filter((g) => !g.archived_at);
+  const ids = allGroups.map((g) => g.id);
 
   let expenses: Expense[] = [];
   let settlements: Settlement[] = [];
@@ -51,7 +53,7 @@ export default async function Dashboard() {
   let iOwe = 0;
   const groupNet = new Map<string, number>();
   const unpaidMine: { groupId: string; amount: number }[] = []; // my payments nobody has marked yet
-  for (const g of groups) {
+  for (const g of allGroups) {
     const ge = expenses.filter((x) => x.group_id === g.id);
     const gs = settlements.filter((x) => x.group_id === g.id);
     const recs = ge.map(toRecord);
@@ -68,7 +70,7 @@ export default async function Dashboard() {
   }
 
   const catOf = (id: number | null) => cats.find((c: Category) => c.id === id);
-  const groupName = (id: string) => groups.find((g) => g.id === id)?.name ?? "";
+  const groupName = (id: string) => allGroups.find((g) => g.id === id)?.name ?? "";
   const recentExpenses = expenses.slice(0, 5);
   const recentSettlements = settlements.filter((s) => s.status === "confirmed").slice(0, 4);
   const pendingForMe = settlements.filter((s) => s.status === "pending" && s.to_user === me);

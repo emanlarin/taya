@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getCategories, getGroupBundle } from "@/lib/data";
 import { draftFromExpense } from "@/lib/expense-draft";
@@ -15,6 +15,7 @@ export default async function EditExpense({ params }: { params: { id: string; ei
   } = await sb.auth.getUser();
   const [bundle, cats] = await Promise.all([getGroupBundle(sb, params.id), getCategories(sb)]);
   if (!bundle) notFound();
+  if (bundle.group.archived_at) redirect(`/groups/${params.id}`); // archived groups are read-only
   const e = bundle.expenses.find((x) => x.id === params.eid);
   if (!e) notFound();
 

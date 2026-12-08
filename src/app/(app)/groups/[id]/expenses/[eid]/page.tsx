@@ -35,7 +35,7 @@ export default async function ExpensePage({ params }: { params: { id: string; ei
   const prof = (id: string) => bundle.members.find((m) => m.user_id === id)?.profile;
   const me = user!.id;
   const admin = bundle.members.find((m) => m.user_id === me)?.role !== "member";
-  const canEdit = e.created_by === me || admin;
+  const canEdit = !bundle.group.archived_at && (e.created_by === me || admin);
   const cat = cats.find((c) => c.id === e.category_id);
 
   let receiptUrl: string | null = null;
@@ -59,7 +59,7 @@ export default async function ExpensePage({ params }: { params: { id: string; ei
           <p className="mt-2 text-sm text-charcoal-400">
             {new Date(e.expense_date + "T00:00").toLocaleDateString("en-PH", { dateStyle: "long" })} · {e.status === "pending" ? <strong>not paid yet</strong> : <>paid by <strong>{payerLabel(e, me, prof)}</strong></>} · {METHOD_LABEL[e.split_method] ?? e.split_method}
           </p>
-          {e.status === "pending" && (
+          {e.status === "pending" && !bundle.group.archived_at && (
             <div className="mt-4 rounded-2xl border border-gold-300 bg-gold-50 p-4">
               <p className="text-sm"><strong className="text-gold-700">Pending bill.</strong> Nobody has paid this yet, so it doesn&apos;t affect balances.</p>
               <div className="mt-3">

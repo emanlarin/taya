@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   cancelSettlement,
-  leaveGroup,
   markPaid,
   removeMember,
   respondSettlement,
@@ -67,36 +66,28 @@ export function InvitePanel({ groupId, code, canRotate }: { groupId: string; cod
   );
 }
 
-export function MemberActions({ groupId, userId, isMe, canRemove }: { groupId: string; userId: string; isMe: boolean; canRemove: boolean }) {
-  const [pending, start] = useTransition();
+export function MemberActions({ groupId, userId, canRemove }: { groupId: string; userId: string; isMe?: boolean; canRemove: boolean }) {
+  const [gone, setGone] = useState(false);
+  const router = useRouter();
   const ui = useUi();
-  if (isMe) {
-    return (
-      <button
-        className="btn btn-danger !px-3"
-        disabled={pending}
-        onClick={async () => {
-          const ok = await ui.confirm({
-            title: "Leave this group?",
-            body: "Your past expenses stay in the history.",
-            confirmLabel: "Leave",
-            danger: true,
-          });
-          if (ok) start(() => leaveGroup(groupId));
-        }}
-      >
-        Leave
-      </button>
-    );
-  }
+  if (gone) return <span className="text-xs text-charcoal-400">Removed</span>;
   if (!canRemove) return null;
   return (
     <button
       className="btn btn-danger !px-3"
-      disabled={pending}
       onClick={async () => {
-        const ok = await ui.confirm({ title: "Remove this member?", body: "They'll lose access to this group.", confirmLabel: "Remove", danger: true });
-        if (ok) start(async () => { await removeMember(groupId, userId); ui.toast("Member removed.", "info"); });
+        const ok = await ui.confirm({ title: "Remove this member?", body: "They'll lose access to this group. Their past expenses stay in the history. (Only possible when they have no unsettled balance.)", confirmLabel: "Remove", danger: true });
+        if (!ok) return;
+        setGone(true); // optimistic
+        removeMember(groupId, userId).then((r) => {
+          if (r.error) {
+            setGone(false);
+            ui.toast(r.error, "error");
+          } else {
+            ui.toast("Member removed.", "info");
+            router.refresh();
+          }
+        });
       }}
     >
       Remove

@@ -158,20 +158,83 @@ export async function joinGroup(_: ActionState, form: FormData): Promise<ActionS
   redirect(`/groups/${data}`);
 }
 
-export async function removeMember(groupId: string, userId: string) {
-  const sb = createClient();
-  await sb.from("group_members").delete().eq("group_id", groupId).eq("user_id", userId);
-  revalidatePath(`/groups/${groupId}`);
+/** Friendly text for the group-management rules enforced by migration 0005. */
+function groupError(msg: string, who: "me" | "them" = "me"): string {
+  if (msg.includes("schema cache") || msg.includes("does not exist") || msg.includes("Could not find the function"))
+    return "Group management needs a database update (run migration 0005 in Supabase).";
+  if (msg.includes("OUTSTANDING")) return "Balances changed while you were deciding. Please review and try again.";
+  if (msg.includes("ARCHIVE_FIRST")) return "Archive this group first, then delete it.";
+  if (msg.includes("PENDING_CLAIMS")) return "Some payments are still waiting for confirmation. Confirm or cancel them first.";
+  if (msg.includes("NAME_MISMATCH")) return "The name doesn't match. Type the group name exactly.";
+  if (msg.includes("ALREADY")) return "This group is already archived.";
+  if (msg.includes("OWNER")) return "The owner can't leave. Transfer ownership to someone else first.";
+  if (msg.includes("BALANCE")) return who === "me" ? "Settle your balance before leaving the group." : "This member still has an unsettled balance.";
+  if (msg.includes("PENDING")) return who === "me" ? "A payment of yours is waiting for confirmation. Wait for it first." : "A payment of theirs is waiting for confirmation.";
+  if (msg.includes("BILL")) return who === "me" ? "You're part of a bill that hasn't been paid yet. Settle it first." : "They're part of a bill that hasn't been paid yet.";
+  if (msg.includes("Only the owner")) return "Only the owner can do that.";
+  if (msg.includes("another member")) return "Pick another member of this group.";
+  return "Something went wrong. Try again.";
 }
 
-export async function leaveGroup(groupId: string) {
+export async function removeMember(groupId: string, userId: string): Promise<ActionState> {
+  const sb = createClient();
+  const { data, error } = await sb.from("group_members").delete().eq("group_id", groupId).eq("user_id", userId).select("user_id");
+  if (error) return { error: groupError(error.message, "them") };
+  if (!data?.length) return { error: "You can't remove this member." };
+  revalidatePath(`/groups/${groupId}`);
+  return { ok: "Member removed." };
+}
+
+/** Leave without redirecting, so the client can navigate instantly and roll back on error. */
+export async function leaveGroup(groupId: string): Promise<ActionState> {
   const sb = createClient();
   const {
     data: { user },
   } = await sb.auth.getUser();
   if (!user) redirect("/login");
-  await sb.from("group_members").delete().eq("group_id", groupId).eq("user_id", user.id);
-  redirect("/dashboard");
+  const { data, error } = await sb.from("group_members").delete().eq("group_id", groupId).eq("user_id", user.id).select("user_id");
+  if (error) return { error: groupError(error.message, "me") };
+  if (!data?.length) return { error: "You're not a member of this group." };
+  revalidatePath("/groups");
+  revalidatePath("/dashboard");
+  return { ok: "You left the group." };
+}
+
+export async function archiveGroup(groupId: string, force: boolean): Promise<ActionState> {
+  const sb = createClient();
+  const { error } = await sb.rpc("archive_group", { p_group: groupId, p_force: force });
+  if (error) return { error: groupError(error.message) };
+  revalidatePath("/groups");
+  revalidatePath(`/groups/${groupId}`);
+  revalidatePath("/dashboard");
+  return { ok: "Group archived." };
+}
+
+export async function restoreGroup(groupId: string): Promise<ActionState> {
+  const sb = createClient();
+  const { error } = await sb.rpc("restore_group", { p_group: groupId });
+  if (error) return { error: groupError(error.message) };
+  revalidatePath("/groups");
+  revalidatePath(`/groups/${groupId}`);
+  revalidatePath("/dashboard");
+  return { ok: "Group restored." };
+}
+
+export async function deleteGroup(groupId: string, typedName: string, force: boolean): Promise<ActionState> {
+  const sb = createClient();
+  const { error } = await sb.rpc("delete_group", { p_group: groupId, p_name: typedName, p_force: force });
+  if (error) return { error: groupError(error.message) };
+  revalidatePath("/groups");
+  revalidatePath("/dashboard");
+  return { ok: "Group deleted." };
+}
+
+export async function transferOwnership(groupId: string, userId: string): Promise<ActionState> {
+  const sb = createClient();
+  const { error } = await sb.rpc("transfer_group_ownership", { p_group: groupId, p_user: userId });
+  if (error) return { error: groupError(error.message) };
+  revalidatePath(`/groups/${groupId}`);
+  return { ok: "Ownership transferred." };
 }
 
 export async function rotateInviteCode(groupId: string) {
@@ -260,6 +323,7 @@ function friendlyDbError(msg: string): string {
   if (msg.includes("save_expense_v2") || msg.includes("schema cache")) {
     return "The database needs the latest update (run supabase/migrations/0002 in Supabase), then try again.";
   }
+  if (msg.includes("ARCHIVED")) return "This group is archived. Restore it to change expenses.";
   if (msg.includes("Someone must have paid")) return "Pick who paid, or mark the bill as not paid yet.";
   if (msg.includes("did not pay")) return "A person can only be covered by someone who paid.";
   if (msg.includes("not allowed") || msg.includes("Not a member")) return "You don't have access to this group.";
