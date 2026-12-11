@@ -20,6 +20,10 @@ function safeNext(next: FormDataEntryValue | null): string {
   return n.startsWith("/") && !n.startsWith("//") ? n : "/dashboard";
 }
 
+function verifyUrl(email: string, next: FormDataEntryValue | null): string {
+  return `/verify?email=${encodeURIComponent(email)}&next=${encodeURIComponent(safeNext(next))}`;
+}
+
 // ---------------------------------------------------------------- auth
 export async function signIn(_: ActionState, form: FormData): Promise<ActionState> {
   const sb = createClient();
@@ -27,7 +31,15 @@ export async function signIn(_: ActionState, form: FormData): Promise<ActionStat
     email: String(form.get("email") ?? "").trim(),
     password: String(form.get("password") ?? ""),
   });
-  if (error) return { error: "Wrong email or password. Try again." };
+  if (error) {
+    if (/not confirmed/i.test(error.message)) {
+      // Account exists but the email isn't verified yet: send a fresh code and go to the code screen.
+      const email = String(form.get("email") ?? "").trim();
+      await sb.auth.resend({ type: "signup", email, options: { emailRedirectTo: `${siteUrl()}/auth/callback` } });
+      redirect(verifyUrl(email, form.get("next")));
+    }
+    return { error: "Wrong email or password. Try again." };
+  }
   redirect(safeNext(form.get("next")));
 }
 
@@ -48,9 +60,38 @@ export async function signUp(_: ActionState, form: FormData): Promise<ActionStat
   });
   if (error) return { error: error.message };
   if (!data.session) {
-    return { ok: "Check your email and click the link to verify your account." };
+    // Email confirmation is on: ask for the 6-digit code we just emailed.
+    redirect(verifyUrl(String(form.get("email") ?? "").trim(), form.get("next")));
   }
   redirect(safeNext(form.get("next")));
+}
+
+/** Step 2 of sign-up: the 6-digit code from the email. */
+export async function verifyEmailCode(_: ActionState, form: FormData): Promise<ActionState> {
+  const sb = createClient();
+  const email = String(form.get("email") ?? "").trim();
+  const token = String(form.get("code") ?? "").replace(/\s+/g, "");
+  if (!email) return { error: "Missing email. Go back and sign up again." };
+  if (!/^\d{6,8}$/.test(token)) return { error: "Enter the code from your email (numbers only)." };
+  const { error } = await sb.auth.verifyOtp({ email, token, type: "signup" });
+  if (error) {
+    if (/expired|invalid/i.test(error.message)) return { error: "That code is wrong or has expired. Check it, or tap \"Send a new code\"." };
+    if (/rate|too many|seconds/i.test(error.message)) return { error: "Too many tries. Wait a minute, then try again." };
+    return { error: "Couldn't verify the code. Try again." };
+  }
+  redirect(safeNext(form.get("next")));
+}
+
+export async function resendEmailCode(email: string): Promise<ActionState> {
+  const sb = createClient();
+  const e = email.trim();
+  if (!e) return { error: "Missing email." };
+  const { error } = await sb.auth.resend({ type: "signup", email: e, options: { emailRedirectTo: `${siteUrl()}/auth/callback` } });
+  if (error) {
+    if (/rate|seconds|too many/i.test(error.message)) return { error: "Please wait a minute before asking for another code." };
+    return { error: "Couldn't send a new code. Try again." };
+  }
+  return { ok: "New code sent. Check your inbox (and spam)." };
 }
 
 export async function signOut() {

@@ -22,7 +22,7 @@ npm run dev                     # http://localhost:3000
    Then run `supabase/migrations/0005_group_photos.sql` (group photos). Run it before deploying code that uses it.
    Then run `supabase/migrations/0006_group_management.sql` (archive / restore / delete / leave rules and audit log; needs 0002).
 3. **Authentication → URL Configuration**: set *Site URL* to your deployed URL (and add `http://localhost:3000/auth/callback` and `https://YOUR-DOMAIN/auth/callback` to *Redirect URLs*).
-4. **Authentication → Providers → Email**: keep email confirmation on for production.
+4. **Authentication → Providers → Email**: keep email confirmation on for production (set the code length to 6). Then **Authentication → Emails → Templates → Confirm signup** and add the code to the email body, e.g. `<p>Your Taya code: <strong>{{ .Token }}</strong></p>` (you can keep the `{{ .ConfirmationURL }}` link too). Sign-up now asks for this 6-digit code on the `/verify` page. For real users, set up your own SMTP under **Authentication → Emails → SMTP Settings**, because Supabase's built-in sender allows only a few emails per hour.
 5. **Settings → API**: copy the Project URL and the **anon** key into `.env.local`.
 
 ### 2. Deploy to Vercel
