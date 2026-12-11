@@ -1,7 +1,7 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/", "/login", "/auth"];
+const PUBLIC_PATHS = ["/", "/login", "/auth", "/verify"];
 
 function envIsValid(): boolean {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
