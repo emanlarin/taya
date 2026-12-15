@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { getAuthUser } from "@/lib/supabase/user";
 import { getPaymentMethods } from "@/lib/payment-data";
 import { BackLink, PageHeader } from "@/components/ui";
 import { PaymentMethodsManager } from "./manager";
@@ -8,9 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function PaymentMethodsPage() {
   const sb = createClient();
-  const {
-    data: { user },
-  } = await sb.auth.getUser();
+  const user = await getAuthUser();
   const methods = await getPaymentMethods(sb, [user!.id]);
   return (
     <div className="mx-auto max-w-xl">

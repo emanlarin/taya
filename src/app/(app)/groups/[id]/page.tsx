@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getAuthUser } from "@/lib/supabase/user";
 import { getCategories, getGroupBundle } from "@/lib/data";
 import { computeNetBalances, planSettlements, formatPHP } from "@/lib/engine";
 import { payerLabel, toRecord } from "@/lib/expense-records";
@@ -34,20 +35,26 @@ export default async function GroupPage({
   searchParams: { tab?: string; welcome?: string };
 }) {
   const sb = createClient();
-  const {
-    data: { user },
-  } = await sb.auth.getUser();
+  const user = await getAuthUser();
   const me = user!.id;
-
-  const [bundle, cats] = await Promise.all([getGroupBundle(sb, params.id), getCategories(sb)]);
-  if (!bundle) notFound(); // also what a non-member sees: RLS hides the group entirely
-  const { group, members, expenses, settlements, upgraded } = bundle;
 
   const tab: Tab = (["expenses", "balances", "members", "settings"] as const).includes(searchParams.tab as Tab)
     ? (searchParams.tab as Tab)
     : searchParams.welcome
     ? "members"
     : "expenses";
+
+  // One round trip. Extras only load for the tab that shows them (the default tab stays light).
+  const [bundle, cats, infoRes, auditRes] = await Promise.all([
+    getGroupBundle(sb, params.id),
+    getCategories(sb),
+    tab === "settings" ? sb.rpc("group_balance_info", { p_group: params.id }) : null,
+    tab === "settings"
+      ? sb.from("group_audit_log").select("action, actor, created_at, details").eq("group_id", params.id).order("created_at", { ascending: false }).limit(5)
+      : null,
+  ]);
+  if (!bundle) notFound(); // also what a non-member sees: RLS hides the group entirely
+  const { group, members, expenses, settlements, upgraded } = bundle;
 
   const profileOf = (id: string) => members.find((m) => m.user_id === id)?.profile;
   const nameOf = (id: string) => (id === me ? "You" : displayName(profileOf(id)));
@@ -57,16 +64,15 @@ export default async function GroupPage({
 
   const records = expenses.map(toRecord);
   const archived = !!group.archived_at;
-  const [infoRes, auditRes] = await Promise.all([
-    sb.rpc("group_balance_info", { p_group: group.id }),
-    sb.from("group_audit_log").select("action, actor, created_at, details").eq("group_id", group.id).order("created_at", { ascending: false }).limit(5),
-  ]);
-  const balanceInfo = (infoRes.error ? null : infoRes.data) as BalanceInfo | null;
-  const audit = (auditRes.error ? [] : auditRes.data ?? []) as { action: string; actor: string | null; created_at: string; details: Record<string, string> }[];
-  const [allMethods, proofUrls] = await Promise.all([
-    getPaymentMethods(sb, members.map((m) => m.user_id).filter((id) => id !== me)),
-    signProofs(sb, settlements.map((s) => s.receipt_path).filter((p): p is string => !!p)),
-  ]);
+  const balanceInfo = (!infoRes || infoRes.error ? null : infoRes.data) as BalanceInfo | null;
+  const audit = (!auditRes || auditRes.error ? [] : auditRes.data ?? []) as { action: string; actor: string | null; created_at: string; details: Record<string, string> }[];
+  const [allMethods, proofUrls] =
+    tab === "balances"
+      ? await Promise.all([
+          getPaymentMethods(sb, members.map((m) => m.user_id).filter((id) => id !== me)),
+          signProofs(sb, settlements.map((s) => s.receipt_path).filter((p): p is string => !!p)),
+        ])
+      : [[], new Map<string, string>()];
   const methodsOf = (uid: string) => allMethods.filter((m) => m.user_id === uid);
   const settleRecs = settlements.map((s) => ({ fromUser: s.from_user, toUser: s.to_user, amountCentavos: s.amount_centavos, status: s.status }));
   const net = computeNetBalances(records, settleRecs);

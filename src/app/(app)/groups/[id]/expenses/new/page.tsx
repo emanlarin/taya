@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getAuthUser } from "@/lib/supabase/user";
 import { getCategories, getGroupBundle } from "@/lib/data";
 import { emptyDraft } from "@/lib/expense-draft";
 import { ExpenseForm } from "@/components/expense-form";
@@ -10,9 +11,7 @@ export const dynamic = "force-dynamic";
 
 export default async function NewExpense({ params }: { params: { id: string } }) {
   const sb = createClient();
-  const {
-    data: { user },
-  } = await sb.auth.getUser();
+  const user = await getAuthUser();
   const [bundle, cats] = await Promise.all([getGroupBundle(sb, params.id), getCategories(sb)]);
   if (!bundle) notFound();
   if (bundle.group.archived_at) redirect(`/groups/${params.id}`); // archived groups are read-only
