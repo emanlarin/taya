@@ -2,15 +2,14 @@ import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { UiProvider } from "@/components/feedback";
 import { createClient } from "@/lib/supabase/server";
+import { getAuthUser } from "@/lib/supabase/user";
 import type { Profile } from "@/lib/types";
 import { FavoritesProvider } from "@/components/favorites";
 import { getFavoriteKeys } from "@/lib/data";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const sb = createClient();
-  const {
-    data: { user },
-  } = await sb.auth.getUser();
+  const user = await getAuthUser();
   if (!user) redirect("/login");
 
   const [{ data: profile }, { count }, favKeys] = await Promise.all([

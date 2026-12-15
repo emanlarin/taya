@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { getAuthUser } from "@/lib/supabase/user";
 import { computeNetBalances, planSettlements, formatPHP } from "@/lib/engine";
 import { payerLabel, toRecord } from "@/lib/expense-records";
 import { AutoRefresh } from "@/components/auto-refresh";
@@ -13,40 +14,30 @@ export const dynamic = "force-dynamic";
 
 export default async function Dashboard() {
   const sb = createClient();
-  const {
-    data: { user },
-  } = await sb.auth.getUser();
+  const user = await getAuthUser();
   const me = user!.id;
 
   // RLS guarantees we only ever receive groups/expenses the user belongs to.
-  const [{ data: groupsRaw }, cats, { data: profile }, favKeys] = await Promise.all([
+  const [{ data: groupsRaw }, cats, { data: profile }, favKeys, e, st, m] = await Promise.all([
     sb.from("groups").select("*").order("created_at", { ascending: false }),
     getCategories(sb),
     sb.from("profiles").select("id, full_name, nickname, avatar_url").eq("id", me).maybeSingle(),
     getFavoriteKeys(sb),
+    fetchExpenses(sb, {}),
+    sb.from("settlements").select("*").order("created_at", { ascending: false }),
+    sb.from("group_members").select("profiles(id, full_name, nickname, avatar_url)"),
   ]);
   // Archived groups still count toward what you owe / are owed, so balances never silently disappear.
   const allGroups = (groupsRaw ?? []) as Group[];
   const groups = allGroups.filter((g) => !g.archived_at);
-  const ids = allGroups.map((g) => g.id);
 
-  let expenses: Expense[] = [];
-  let settlements: Settlement[] = [];
+  const expenses: Expense[] = e.expenses;
+  const settlements = (st.data ?? []) as Settlement[];
   const names = new Map<string, Profile>();
-
-  if (ids.length) {
-    const [e, s, m] = await Promise.all([
-      fetchExpenses(sb, { groupIds: ids }),
-      sb.from("settlements").select("*").in("group_id", ids).order("created_at", { ascending: false }),
-      sb.from("group_members").select("profiles(id, full_name, nickname, avatar_url)").in("group_id", ids),
-    ]);
-    expenses = e.expenses;
-    settlements = (s.data ?? []) as Settlement[];
-    ((m.data ?? []) as unknown as { profiles: Profile | Profile[] }[]).forEach((r) => {
-      const p = Array.isArray(r.profiles) ? r.profiles[0] : r.profiles;
-      if (p) names.set(p.id, p);
-    });
-  }
+  ((m.data ?? []) as unknown as { profiles: Profile | Profile[] }[]).forEach((r) => {
+    const p = Array.isArray(r.profiles) ? r.profiles[0] : r.profiles;
+    if (p) names.set(p.id, p);
+  });
 
   // Per-group net for me. Positive = others owe me; negative = I owe.
   let owedToMe = 0;

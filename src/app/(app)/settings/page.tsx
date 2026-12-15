@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { getAuthUser } from "@/lib/supabase/user";
 import { Credit, PageHeader } from "@/components/ui";
 import { SettingsForm } from "./settings-form";
 import { signOut } from "@/app/actions";
@@ -10,9 +11,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Settings() {
   const sb = createClient();
-  const {
-    data: { user },
-  } = await sb.auth.getUser();
+  const user = await getAuthUser();
   const { data: profile } = await sb
     .from("profiles")
     .select("id, full_name, nickname, avatar_url, gcash_number")

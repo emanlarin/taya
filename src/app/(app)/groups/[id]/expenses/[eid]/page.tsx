@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getAuthUser } from "@/lib/supabase/user";
 import { getCategories, getGroupBundle } from "@/lib/data";
 import { Avatar, BackLink, Money } from "@/components/ui";
 import { payerLabel } from "@/lib/expense-records";
@@ -24,9 +25,7 @@ const METHOD_LABEL: Record<string, string> = {
 
 export default async function ExpensePage({ params }: { params: { id: string; eid: string } }) {
   const sb = createClient();
-  const {
-    data: { user },
-  } = await sb.auth.getUser();
+  const user = await getAuthUser();
   const [bundle, cats] = await Promise.all([getGroupBundle(sb, params.id), getCategories(sb)]);
   if (!bundle) notFound();
   const e = bundle.expenses.find((x) => x.id === params.eid);

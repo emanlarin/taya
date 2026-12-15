@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { getAuthUser } from "@/lib/supabase/user";
 import { EmptyState, GroupAvatar, PageHeader } from "@/components/ui";
 import { JoinForm } from "@/components/join-form";
 import { FavoriteButton } from "@/components/favorites";
@@ -11,9 +12,7 @@ export const dynamic = "force-dynamic";
 
 export default async function GroupsPage({ searchParams }: { searchParams: { pick?: string } }) {
   const sb = createClient();
-  const {
-    data: { user },
-  } = await sb.auth.getUser();
+  const user = await getAuthUser();
   const [{ data }, { data: archivedRaw }, { data: myRoles }] = await Promise.all([
     sb.from("groups").select("*").is("archived_at", null).order("created_at", { ascending: false }),
     sb.from("groups").select("*").not("archived_at", "is", null).order("archived_at", { ascending: false }),
