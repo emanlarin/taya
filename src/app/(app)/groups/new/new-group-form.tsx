@@ -5,6 +5,7 @@ import { useFormState, useFormStatus } from "react-dom";
 import { createGroup, type ActionState } from "@/app/actions";
 import { Alert } from "@/components/ui";
 import type { Category } from "@/lib/types";
+import { CategoryIcon } from "@/components/icons";
 
 function Btn() {
   const { pending } = useFormStatus();
@@ -41,7 +42,7 @@ export function NewGroupForm({ categories }: { categories: Category[] }) {
               onClick={() => setCat(c.id)}
               className={`chip ${cat === c.id ? "chip-on" : "chip-off"}`}
             >
-              <span aria-hidden>{c.emoji}</span> {c.label}
+              <CategoryIcon slug={c.slug} size={18} /> {c.label}
             </button>
           ))}
         </div>

@@ -5,6 +5,7 @@ import { SettingsForm } from "./settings-form";
 import { signOut } from "@/app/actions";
 import Link from "next/link";
 import { ThemeSegmented } from "@/components/theme-controls";
+import { Icon } from "@/components/icons";
 
 export const metadata = { title: "Account" };
 export const dynamic = "force-dynamic";
@@ -36,7 +37,7 @@ export default async function Settings() {
         <p className="hint">System follows your phone or computer. Your choice is remembered on this device.</p>
       </section>
       <Link href="/settings/payment-methods" className="card mt-4 flex items-center gap-3 p-4 transition hover:shadow-lift">
-        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gold-50 text-xl" aria-hidden>💳</span>
+        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gold-50 text-gold-700"><Icon name="card" size={22} /></span>
         <span className="min-w-0 flex-1">
           <span className="block font-bold">Payment methods</span>
           <span className="block text-xs text-charcoal-400">GCash, Maya and bank QR codes</span>

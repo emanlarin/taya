@@ -9,6 +9,7 @@ import { PayBillButton } from "../../pay-bill";
 import { displayName } from "@/lib/types";
 import { DeleteExpenseButton } from "./delete-button";
 import { FavoriteButton } from "@/components/favorites";
+import { CategoryIcon } from "@/components/icons";
 
 export const metadata = { title: "Expense" };
 export const dynamic = "force-dynamic";
@@ -49,7 +50,7 @@ export default async function ExpensePage({ params }: { params: { id: string; ei
       <div className="card overflow-hidden">
         <div className="inabel-band" />
         <div className="p-5 sm:p-6">
-          <p className="text-sm font-semibold text-charcoal-400">{cat ? `${cat.emoji} ${cat.label}` : "Expense"}</p>
+          <p className="flex items-center gap-1.5 text-sm font-semibold text-charcoal-400">{cat && <CategoryIcon slug={cat.slug} size={16} />}{cat ? cat.label : "Expense"}</p>
           <div className="mt-1 flex items-start justify-between gap-2">
             <h1 className="font-display text-2xl font-extrabold text-forest">{e.name}</h1>
             <FavoriteButton kind="expense" id={e.id} label={e.name} className="-mr-2 -mt-1" />

@@ -25,7 +25,7 @@ export default async function FavoritesPage() {
         groups={groups.map((g) => ({ id: g.id, name: g.name, photoUrl: g.photo_url, sub: cat(g.category_id)?.label ?? "Group" }))}
         expenses={expenses
           .filter((x) => favExpenseIds.includes(x.id))
-          .map((x) => ({ id: x.id, groupId: x.group_id, name: x.name, emoji: cat(x.category_id)?.emoji ?? "🧾", groupName: groups.find((g) => g.id === x.group_id)?.name ?? "", amountCentavos: x.amount_centavos }))}
+          .map((x) => ({ id: x.id, groupId: x.group_id, name: x.name, slug: cat(x.category_id)?.slug ?? "", groupName: groups.find((g) => g.id === x.group_id)?.name ?? "", amountCentavos: x.amount_centavos }))}
       />
     </div>
   );

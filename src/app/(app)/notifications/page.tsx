@@ -3,18 +3,19 @@ import { createClient } from "@/lib/supabase/server";
 import { EmptyState, PageHeader } from "@/components/ui";
 import type { Notification } from "@/lib/types";
 import { markAllNotificationsRead } from "@/app/actions";
+import { Icon } from "@/components/icons";
 
 export const metadata = { title: "Alerts" };
 export const dynamic = "force-dynamic";
 
 const ICON: Record<string, string> = {
-  group_invite: "💌",
-  expense_added: "🧾",
-  expense_updated: "✏️",
-  settlement_reminder: "⏰",
-  payment_marked: "💸",
-  payment_confirmed: "✅",
-  payment_rejected: "⚠️",
+  group_invite: "mail",
+  expense_added: "receipt",
+  expense_updated: "pencil",
+  settlement_reminder: "clock",
+  payment_marked: "send",
+  payment_confirmed: "check-circle",
+  payment_rejected: "alert",
 };
 
 const TITLE: Record<string, string> = {
@@ -66,7 +67,7 @@ export default async function Notifications() {
             return (
               <li key={n.id}>
                 <Link href={href} className={`flex gap-3 p-4 hover:bg-forest-50/50 ${n.read_at ? "" : "bg-gold-50/60"}`}>
-                  <span className="text-xl" aria-hidden>{ICON[n.type] ?? "🔔"}</span>
+                  <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-forest-50 text-forest"><Icon name={ICON[n.type] ?? "bell"} size={18} /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-bold">{titleOf(n)}</span>
                     {n.body && <span className="block text-sm text-charcoal-400">{n.body}</span>}

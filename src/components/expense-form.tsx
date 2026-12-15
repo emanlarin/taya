@@ -8,6 +8,7 @@ import { draftToSplit, splitOnly, type DraftMethod, type ExpenseDraft } from "@/
 import { formatPHP, nightsBetween, planSettlements, toCentavos, SplitError } from "@/lib/engine";
 import { Alert, Avatar, Money } from "@/components/ui";
 import { displayName, type Category, type Member } from "@/lib/types";
+import { CategoryIcon } from "@/components/icons";
 
 const METHODS: { id: DraftMethod; label: string; help: string }[] = [
   { id: "equal", label: "Equal", help: "Split evenly among everyone included." },
@@ -137,7 +138,7 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
           <div className="flex flex-wrap gap-2">
             {categories.map((c) => (
               <button type="button" key={c.id} aria-pressed={d.categoryId === c.id} onClick={() => set("categoryId", c.id)} className={`chip ${d.categoryId === c.id ? "chip-on" : "chip-off"}`}>
-                <span aria-hidden>{c.emoji}</span> {c.label}
+                <CategoryIcon slug={c.slug} size={18} /> {c.label}
               </button>
             ))}
           </div>

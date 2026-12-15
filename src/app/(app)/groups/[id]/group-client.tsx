@@ -12,6 +12,7 @@ import {
 } from "@/app/actions";
 import { formatPHP } from "@/lib/engine";
 import { useUi } from "@/components/feedback";
+import { Icon } from "@/components/icons";
 
 export function InvitePanel({ groupId, code, canRotate }: { groupId: string; code: string; canRotate: boolean }) {
   const [copied, setCopied] = useState<string | null>(null);
@@ -173,7 +174,7 @@ export function PendingActions({ groupId, settlementId, isReceiver, isCreator }:
           onClick={() =>
             run("confirmed", () => respondSettlement(groupId, settlementId, true), () => {
               ui.confetti("celebrate");
-              ui.toast("Payment confirmed! 🎉");
+              ui.toast("Payment confirmed!");
             })
           }
         >
@@ -222,7 +223,7 @@ export function ReminderButton({ groupId, to, toName, amountCentavos }: { groupI
         })
       }
     >
-      {pending ? "Sending…" : "🔔 Remind"}
+      {pending ? "Sending…" : <><Icon name="bell" size={16} /> Remind</>}
     </button>
   );
 }
@@ -254,7 +255,7 @@ export function PaymentWatcher({ claims, me }: { claims: ClaimInfo[]; me: string
         const before = prev.current[c.id];
         if (c.fromId === me && before === "pending" && c.status === "confirmed") {
           ui.confetti("celebrate");
-          ui.toast(`${c.toName} confirmed your ${formatPHP(c.amountCentavos)} payment! 🎉`);
+          ui.toast(`${c.toName} confirmed your ${formatPHP(c.amountCentavos)} payment!`);
         } else if (c.fromId === me && before === "pending" && c.status === "rejected") {
           ui.toast(`${c.toName} says they haven't received it yet.`, "info");
         } else if (c.toId === me && before === undefined && c.status === "pending") {

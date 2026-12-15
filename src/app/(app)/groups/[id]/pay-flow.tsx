@@ -8,6 +8,7 @@ import { useUi } from "@/components/feedback";
 import { ProviderBadge } from "@/components/provider-badge";
 import { IMAGE_TYPES, MAX_PROOF_BYTES, providerOf } from "@/lib/payment-providers";
 import type { PaymentMethod } from "@/lib/payment-data";
+import { Icon } from "@/components/icons";
 
 /**
  * Pay flow: see who you owe → view their QR → pay in your app → "I've paid" (+ optional receipt).
@@ -138,7 +139,7 @@ export function PayFlow({
                 ))}
                 <button type="button" role="radio" aria-checked={methodId === "cash"} onClick={() => setMethodId("cash")}
                   className={`chip shrink-0 ${methodId === "cash" ? "chip-on" : "chip-off"}`}>
-                  💵 Cash / other
+                  <Icon name="cash" size={18} /> Cash / other
                 </button>
               </div>
 
@@ -150,7 +151,7 @@ export function PayFlow({
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={method.qrUrl} alt={`${providerOf(method.provider).label} QR code of ${toName}`}
                         className="mx-auto aspect-square w-full max-w-[280px] bg-[#ffffff] object-contain" />
-                      <button type="button" className="btn btn-outline mt-3 w-full" onClick={() => saveQr(method)}>⬇ Save QR image</button>
+                      <button type="button" className="btn btn-outline mt-3 w-full" onClick={() => saveQr(method)}><Icon name="download" size={18} /> Save QR image</button>
                       <p className="hint">On the same phone? Save the image, then open your app and choose &quot;Upload QR&quot;. Or scan this from another device.</p>
                     </>
                   ) : (

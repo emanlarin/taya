@@ -16,6 +16,7 @@ import { recordsCsv } from "@/lib/records-csv";
 import { GroupPhoto } from "./group-photo";
 import { getPaymentMethods, signProofs } from "@/lib/payment-data";
 import { InvitePanel, MemberActions, PayButton, PaymentWatcher, PendingActions, ReminderButton, SettledCelebration, type ClaimInfo } from "./group-client";
+import { CategoryBadge, CategoryIcon, Icon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
 
@@ -120,7 +121,7 @@ export default async function GroupPage({
       <BackLink href="/groups">Groups</BackLink>
       {archived && (
         <div className="anim-pop mb-4 rounded-xl2 border border-ivory-300 bg-ivory-200 p-4 text-sm">
-          <strong>📦 This group is archived.</strong> Expenses are read-only. Payments can still be settled.
+          <strong className="inline-flex items-center gap-1.5"><Icon name="archive" size={16} /> This group is archived.</strong> Expenses are read-only. Payments can still be settled.
           {myRole === "owner" && <> <Link href={`/groups/${group.id}?tab=settings`} className="font-bold text-forest underline">Restore it</Link></>}
         </div>
       )}
@@ -131,7 +132,7 @@ export default async function GroupPage({
             <div className="mb-3">
               <GroupPhoto groupId={group.id} name={group.name} photoUrl={group.photo_url} canEdit={isAdmin} />
             </div>
-            <p className="text-sm font-semibold text-gold-300">{cat ? `${cat.emoji} ${cat.label}` : "Group"}</p>
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-gold-300">{cat && <CategoryIcon slug={cat.slug} size={16} />}{cat ? cat.label : "Group"}</p>
             <h1 className="mt-1 break-words font-display text-2xl font-extrabold sm:text-4xl">{group.name}</h1>
             {group.description && <p className="mt-1 text-sm text-ivory/80">{group.description}</p>}
           </div>
@@ -217,9 +218,7 @@ export default async function GroupPage({
                 return (
                   <li key={e.id} className="flex items-center pr-1">
                     <Link href={`/groups/${group.id}/expenses/${e.id}`} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 p-4 hover:bg-forest-50/50">
-                      <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-forest-50 text-xl" aria-hidden>
-                        {cats.find((c) => c.id === e.category_id)?.emoji ?? "🧾"}
-                      </span>
+                      <CategoryBadge slug={cats.find((c) => c.id === e.category_id)?.slug} />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-2 truncate font-bold">
                           <span className="truncate">{e.name}</span>
@@ -269,7 +268,7 @@ export default async function GroupPage({
             <h2 className="mb-3 font-display text-lg font-extrabold text-forest">Who&apos;s the taya?</h2>
             {transfers.length === 0 ? (
               <div className="banig-light anim-pop rounded-xl2 border border-forest-200 px-6 py-10 text-center">
-                <p className="font-display text-2xl font-extrabold text-forest">All settled 🎉</p>
+                <p className="font-display text-2xl font-extrabold text-forest"><span className="mr-1 inline-flex align-middle text-forest"><Icon name="check-circle" size={26} /></span>All settled</p>
                 <p className="mx-auto mt-1 max-w-sm text-sm text-charcoal-400">
                   {expenses.length === 0 ? "Add an expense to get started." : "Everyone is even in this group. Walang utang!"}
                 </p>

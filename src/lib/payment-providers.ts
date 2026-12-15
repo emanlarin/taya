@@ -18,7 +18,7 @@ export const PROVIDERS: Provider[] = [
   { id: "unionbank", label: "UnionBank", short: "UB", badge: "bg-[#e8710a] text-white", idLabel: "Account number" },
   { id: "landbank", label: "Landbank", short: "LB", badge: "bg-[#2d7a2d] text-white", idLabel: "Account number" },
   { id: "securitybank", label: "Security Bank", short: "SB", badge: "bg-[#4a2d83] text-white", idLabel: "Account number" },
-  { id: "other_bank", label: "Other bank", short: "🏦", badge: "bg-forest-100 text-forest", idLabel: "Account number" },
+  { id: "other_bank", label: "Other bank", short: "BK", badge: "bg-forest-100 text-forest", idLabel: "Account number" },
   { id: "other", label: "Other", short: "₱", badge: "bg-gold-100 text-gold-700", idLabel: "Account or ID" },
 ];
 

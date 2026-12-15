@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { setFavorite } from "@/app/actions";
 import { useUi } from "@/components/feedback";
 import { Money, GroupAvatar } from "@/components/ui";
+import { CategoryBadge } from "@/components/icons";
 
 export type FavKind = "group" | "expense";
 const key = (k: FavKind, id: string) => `${k}:${id}`;
@@ -94,7 +95,7 @@ export function FavoriteButton({ kind, id, label, className = "" }: { kind: FavK
 }
 
 export interface FavGroup { id: string; name: string; photoUrl?: string | null; sub: string }
-export interface FavExpense { id: string; groupId: string; name: string; emoji: string; groupName: string; amountCentavos: number }
+export interface FavExpense { id: string; groupId: string; name: string; slug: string; groupName: string; amountCentavos: number }
 
 /** Lists favorites. Filters by the live (optimistic) set, so un-starring removes the row immediately. */
 export function FavoritesSection({ groups, expenses, compact = false }: { groups: FavGroup[]; expenses: FavExpense[]; compact?: boolean }) {
@@ -105,7 +106,7 @@ export function FavoritesSection({ groups, expenses, compact = false }: { groups
     return compact ? null : (
       <div className="banig-light rounded-xl2 border border-dashed border-forest-200 px-6 py-10 text-center">
         <p className="font-display text-lg font-bold text-forest">No favorites yet</p>
-        <p className="mx-auto mt-1 max-w-sm text-sm text-charcoal-400">Tap the ☆ on a group or an expense to keep it here for quick access.</p>
+        <p className="mx-auto mt-1 max-w-sm text-sm text-charcoal-400">Tap the star on a group or an expense to keep it here for quick access.</p>
       </div>
     );
   }
@@ -132,7 +133,7 @@ export function FavoritesSection({ groups, expenses, compact = false }: { groups
           {e.map((x) => (
             <li key={x.id} className="anim-pop flex items-center pr-1">
               <Link href={`/groups/${x.groupId}/expenses/${x.id}`} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 p-4 hover:bg-forest-50/50">
-                <span className="text-xl" aria-hidden>{x.emoji}</span>
+                <CategoryBadge slug={x.slug} size={40} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-bold">{x.name}</span>
                   <span className="block truncate text-xs text-charcoal-400">{x.groupName}</span>
