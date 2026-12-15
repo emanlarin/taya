@@ -8,6 +8,7 @@ import { Avatar, EmptyState, Money, GroupAvatar } from "@/components/ui";
 import { displayName, type Category, type Expense, type Group, type Profile, type Settlement } from "@/lib/types";
 import { fetchExpenses, getCategories, getFavoriteKeys } from "@/lib/data";
 import { FavoriteButton, FavoritesSection } from "@/components/favorites";
+import { CategoryBadge, Icon } from "@/components/icons";
 
 export const metadata = { title: "Home" };
 export const dynamic = "force-dynamic";
@@ -69,7 +70,7 @@ export default async function Dashboard() {
   const favGroups = groups.map((g) => ({ id: g.id, name: g.name, photoUrl: g.photo_url, sub: catOf(g.category_id)?.label ?? "Group" }));
   const favExpenses = expenses
     .filter((x) => favKeys.includes(`expense:${x.id}`))
-    .map((x) => ({ id: x.id, groupId: x.group_id, name: x.name, emoji: catOf(x.category_id)?.emoji ?? "🧾", groupName: groupName(x.group_id), amountCentavos: x.amount_centavos }));
+    .map((x) => ({ id: x.id, groupId: x.group_id, name: x.name, slug: catOf(x.category_id)?.slug ?? "", groupName: groupName(x.group_id), amountCentavos: x.amount_centavos }));
 
   return (
     <div className="space-y-8">
@@ -119,7 +120,7 @@ export default async function Dashboard() {
       {favKeys.length > 0 && (
         <section aria-label="Favorites">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="font-display text-xl font-extrabold text-forest">⭐ Favorites</h2>
+            <h2 className="flex items-center gap-2 font-display text-xl font-extrabold text-forest"><Icon name="star" size={20} className="text-gold" /> Favorites</h2>
             <Link href="/favorites" className="inline-flex min-h-[44px] items-center text-sm font-bold text-forest">See all</Link>
           </div>
           <FavoritesSection groups={favGroups} expenses={favExpenses} compact />
@@ -177,7 +178,7 @@ export default async function Dashboard() {
                 return (
                   <li key={x.id}>
                     <Link href={`/groups/${x.group_id}/expenses/${x.id}`} className="flex items-center gap-3 p-4 hover:bg-forest-50/50">
-                      <span className="text-xl" aria-hidden>{catOf(x.category_id)?.emoji ?? "🧾"}</span>
+                      <CategoryBadge slug={catOf(x.category_id)?.slug} size={40} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-bold">{x.name}</span>
                         <span className="block truncate text-xs text-charcoal-400">

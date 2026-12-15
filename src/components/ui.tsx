@@ -128,7 +128,7 @@ export function Credit({ className = "" }: { className?: string }) {
   );
   return (
     <p className={`text-sm text-charcoal-400 ${className}`}>
-      Made by {name} in the Philippines 🇵🇭
+      Made by {name} in the Philippines
     </p>
   );
 }

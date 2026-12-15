@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { archiveGroup, deleteGroup, leaveGroup, restoreGroup, transferOwnership } from "@/app/actions";
 import { formatPHP } from "@/lib/engine";
 import { useUi } from "@/components/feedback";
+import { Icon } from "@/components/icons";
 
 export interface BalanceInfo {
   owed_centavos: number;
@@ -220,7 +221,7 @@ export function GroupSettings({
               {needArchiveFirst && <p className="font-semibold text-terracotta-700">This group has expenses or payments, so archive it first. That gives everyone a safe step before it&apos;s gone.</p>}
               {blockedByClaims && <p className="font-semibold text-terracotta-700">{info!.pending_claims} payment{info!.pending_claims > 1 ? "s are" : " is"} still waiting for confirmation. Confirm or cancel them first.</p>}
               {info?.has_records && (
-                <button type="button" className="btn btn-outline w-full" onClick={download}>⬇ Download records (CSV) first</button>
+                <button type="button" className="btn btn-outline w-full" onClick={download}><Icon name="download" size={18} /> Download records (CSV) first</button>
               )}
               {needsForce && (
                 <label className="flex min-h-[44px] items-start gap-3 font-semibold text-terracotta-700">

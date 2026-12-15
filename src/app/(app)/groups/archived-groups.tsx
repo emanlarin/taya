@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { restoreGroup } from "@/app/actions";
 import { useUi } from "@/components/feedback";
 import { GroupAvatar } from "@/components/ui";
+import { Icon } from "@/components/icons";
 
 export interface ArchivedItem {
   id: string;
@@ -36,7 +37,7 @@ export function ArchivedGroups({ items }: { items: ArchivedItem[] }) {
   return (
     <details className="group card mt-8 overflow-hidden" open={shown.length > 0 && items.length <= 3}>
       <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 font-display text-lg font-extrabold text-forest">
-        <span>📦 Archived groups <span className="ml-1 rounded-full bg-ivory-200 px-2 py-0.5 text-xs font-bold text-charcoal-400">{shown.length}</span></span>
+        <span className="flex items-center gap-2"><Icon name="archive" size={20} /> Archived groups <span className="ml-1 rounded-full bg-ivory-200 px-2 py-0.5 text-xs font-bold text-charcoal-400">{shown.length}</span></span>
         <span aria-hidden className="text-charcoal-300 transition-transform duration-200 group-open:rotate-90">›</span>
       </summary>
       {shown.length === 0 ? (

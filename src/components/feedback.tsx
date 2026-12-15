@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { fireConfetti, type ConfettiKind } from "@/lib/confetti";
+import { Icon } from "@/components/icons";
 
 type Tone = "success" | "error" | "info";
 interface ToastItem {
@@ -73,7 +74,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
                 : "bg-forest text-ivory"
             }`}
           >
-            <span aria-hidden>{t.tone === "error" ? "⚠️" : t.tone === "info" ? "ℹ️" : "✅"}</span>
+            <Icon name={t.tone === "error" ? "alert" : t.tone === "info" ? "info" : "check-circle"} size={20} />
             <span>{t.message}</span>
           </div>
         ))}
