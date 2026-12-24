@@ -62,7 +62,8 @@ export function splitAccommodation(input: AccommodationInput): AccommodationResu
   const nightsStayed: Record<string, number> = {};
   const presence: string[][] = Array.from({ length: nights }, () => []);
 
-  for (const stay of input.stays) {
+  // sorted so the result never depends on the order guests were picked
+  for (const stay of [...input.stays].sort((x, y) => x.userId.localeCompare(y.userId))) {
     const a = parseDay(stay.arrival);
     const d = parseDay(stay.departure);
     if (a < start || d > start + nights) {

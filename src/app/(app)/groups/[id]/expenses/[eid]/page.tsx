@@ -3,8 +3,11 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getAuthUser } from "@/lib/supabase/user";
 import { getCategories, getGroupBundle } from "@/lib/data";
-import { Avatar, BackLink, Money } from "@/components/ui";
+import { BackLink, Money } from "@/components/ui";
 import { payerLabel } from "@/lib/expense-records";
+import { addsUp } from "@/lib/ledger";
+import { ExpenseBreakdown, METHOD_LABEL } from "@/components/expense-views";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { PayBillButton } from "../../pay-bill";
 import { displayName } from "@/lib/types";
 import { DeleteExpenseButton } from "./delete-button";
@@ -13,16 +16,6 @@ import { CategoryIcon } from "@/components/icons";
 
 export const metadata = { title: "Expense" };
 export const dynamic = "force-dynamic";
-
-const METHOD_LABEL: Record<string, string> = {
-  equal: "Equal",
-  unequal: "Unequal",
-  percentage: "Percentage",
-  shares: "Shares",
-  itemized: "By item",
-  custom: "Custom",
-  accommodation: "Per night",
-};
 
 export default async function ExpensePage({ params }: { params: { id: string; eid: string } }) {
   const sb = createClient();
@@ -35,7 +28,10 @@ export default async function ExpensePage({ params }: { params: { id: string; ei
   const prof = (id: string) => bundle.members.find((m) => m.user_id === id)?.profile;
   const me = user!.id;
   const admin = bundle.members.find((m) => m.user_id === me)?.role !== "member";
-  const canEdit = !bundle.group.archived_at && (e.created_by === me || admin);
+  const allowed = !bundle.group.archived_at && (e.created_by === me || admin);
+  // mirrors the database rule: a paid bill with a former member is locked
+  const hasFormer = e.status === "paid" && [...e.splits, ...e.payments].some((x) => !prof(x.user_id));
+  const canEdit = allowed && !hasFormer;
   const cat = cats.find((c) => c.id === e.category_id);
 
   let receiptUrl: string | null = null;
@@ -46,13 +42,14 @@ export default async function ExpensePage({ params }: { params: { id: string; ei
 
   return (
     <div className="mx-auto max-w-xl">
+      <AutoRefresh />
       <BackLink href={`/groups/${params.id}`}>{bundle.group.name}</BackLink>
       <div className="card overflow-hidden">
         <div className="inabel-band" />
         <div className="p-5 sm:p-6">
           <p className="flex items-center gap-1.5 text-sm font-semibold text-charcoal-400">{cat && <CategoryIcon slug={cat.slug} size={16} />}{cat ? cat.label : "Expense"}</p>
           <div className="mt-1 flex items-start justify-between gap-2">
-            <h1 className="font-display text-2xl font-extrabold text-forest">{e.name}</h1>
+            <h1 className="min-w-0 break-words font-display text-2xl font-extrabold text-forest">{e.name}</h1>
             <FavoriteButton kind="expense" id={e.id} label={e.name} className="-mr-2 -mt-1" />
           </div>
           <p className="mt-2 font-display text-4xl font-extrabold"><Money centavos={e.amount_centavos} /></p>
@@ -67,35 +64,32 @@ export default async function ExpensePage({ params }: { params: { id: string; ei
               </div>
             </div>
           )}
-          {e.status !== "pending" && e.payments.length > 1 && (
-            <ul className="mt-4 space-y-1 rounded-2xl bg-ivory-200 p-3 text-sm">
-              {e.payments.map((p) => (
-                <li key={p.user_id} className="flex justify-between"><span>{p.user_id === me ? "You" : displayName(prof(p.user_id))} paid</span><Money centavos={p.amount_centavos} className="font-bold" /></li>
-              ))}
-            </ul>
+          {!addsUp(e) && (
+            <p role="alert" className="mt-4 rounded-2xl bg-terracotta-50 p-3 text-sm text-terracotta-700">
+              This older record doesn&apos;t add up. {canEdit ? "Open Edit and save it again to fix it." : "Ask the person who added it, or a group admin, to edit and save it."}
+            </p>
           )}
           {e.notes && <p className="mt-4 rounded-2xl bg-ivory-200 p-3 text-sm">{e.notes}</p>}
         </div>
       </div>
 
-      <h2 className="mb-3 mt-8 font-display text-lg font-extrabold text-forest">Everyone's share</h2>
-      <ul className="card divide-y divide-ivory-300">
-        {e.splits.map((s) => (
-          <li key={s.user_id} className="flex items-center gap-3 p-4">
-            <Avatar profile={prof(s.user_id)} size={36} />
-            <span className="min-w-0 flex-1 text-sm">
-              <span className="block font-bold">{s.user_id === me ? "You" : displayName(prof(s.user_id))}</span>
-              {s.covered_by && <span className="block text-xs text-charcoal-400">covered by {s.covered_by === me ? "you" : displayName(prof(s.covered_by))}</span>}
-            </span>
-            <Money centavos={s.share_centavos} className="font-bold" />
-          </li>
-        ))}
-      </ul>
+      <div className="mt-5">
+        <ExpenseBreakdown expense={e} me={me} profileOf={prof} />
+        {e.status !== "pending" && (
+          <p className="hint mt-3">These are the figures for this bill only. Payments are tracked in the group&apos;s Balances tab.</p>
+        )}
+      </div>
 
       {receiptUrl && (
         <a href={receiptUrl} target="_blank" rel="noopener noreferrer" className="btn btn-outline mt-6 w-full">
           View receipt
         </a>
+      )}
+
+      {allowed && hasFormer && (
+        <p className="mt-6 rounded-2xl bg-ivory-200 p-3 text-sm text-charcoal-500">
+          Someone in this expense has left the group, so it can&apos;t be edited or deleted. Ask them to rejoin if it needs a change.
+        </p>
       )}
 
       {canEdit && (

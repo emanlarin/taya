@@ -1,4 +1,4 @@
-import { allocateByWeights, MoneyError, sum } from "./money";
+import { allocateByWeights, formatPHP, MoneyError, sum } from "./money";
 
 export type SplitMethod =
   | "equal"
@@ -47,6 +47,20 @@ export class SplitError extends Error {
   }
 }
 
+/**
+ * Allocate by weights with a result that depends only on WHO is in the split, never on the order
+ * they were tapped or the order the database returned them. Ids are sorted, and the spare centavos
+ * start at a position derived from the total so the same person doesn't always get them.
+ */
+function allocate(total: number, weightOf: Record<string, number>): SplitResult {
+  const ids = Object.keys(weightOf).sort();
+  if (ids.length === 0) throw new SplitError("Pick at least one person.");
+  const parts = allocateByWeights(total, ids.map((id) => weightOf[id]), total % ids.length);
+  return finish(total, ids, parts);
+}
+
+const evenly = (ids: string[]) => Object.fromEntries(ids.map((id) => [id, 1]));
+
 function assertTotal(total: number) {
   if (!Number.isInteger(total) || total <= 0) {
     throw new SplitError("The amount must be more than ₱0.");
@@ -69,12 +83,8 @@ export function computeSplit(input: SplitInput): SplitResult {
 
   try {
     switch (input.method) {
-      case "equal": {
-        const ids = [...new Set(input.participants)];
-        if (ids.length === 0) throw new SplitError("Pick at least one person.");
-        const parts = allocateByWeights(total, ids.map(() => 1));
-        return finish(total, ids, parts);
-      }
+      case "equal":
+        return allocate(total, evenly(input.participants));
 
       case "unequal": {
         const ids = Object.keys(input.amounts);
@@ -85,8 +95,8 @@ export function computeSplit(input: SplitInput): SplitResult {
         if (diff !== 0) {
           throw new SplitError(
             diff > 0
-              ? `Still ${diff} centavos short of the total.`
-              : `${-diff} centavos over the total.`
+              ? `Still ${formatPHP(diff)} short of the total.`
+              : `${formatPHP(-diff)} over the total.`
           );
         }
         return finish(total, ids, vals);
@@ -95,23 +105,27 @@ export function computeSplit(input: SplitInput): SplitResult {
       case "percentage": {
         const ids = Object.keys(input.percents);
         if (ids.length === 0) throw new SplitError("Pick at least one person.");
+        const raw = ids.map((id) => input.percents[id]);
+        if (raw.some((v) => !Number.isFinite(v))) throw new SplitError("Enter percentages as numbers, like 33.34.");
+        if (raw.some((v) => v < 0)) throw new SplitError("Percentages can't be negative.");
         // percent -> basis points (integers) to avoid float error: 33.33 -> 3333
-        const bps = ids.map((id) => Math.round(input.percents[id] * 100));
-        if (bps.some((b) => b < 0)) throw new SplitError("Percentages can't be negative.");
+        const bps = raw.map((v) => Math.round(v * 100));
+        if (raw.some((v, i) => Math.abs(v * 100 - bps[i]) > 1e-6)) {
+          throw new SplitError("Use at most 2 decimal places for percentages.");
+        }
         if (sum(bps) !== 10000) {
           throw new SplitError(
             `Must add up to 100%. Now: ${(sum(bps) / 100).toFixed(2)}%.`
           );
         }
-        return finish(total, ids, allocateByWeights(total, bps));
+        return allocate(total, Object.fromEntries(ids.map((id, i) => [id, bps[i]])));
       }
 
       case "shares": {
-        const ids = Object.keys(input.shares);
-        if (ids.length === 0) throw new SplitError("Pick at least one person.");
-        const w = ids.map((id) => input.shares[id]);
-        if (w.some((x) => !(x >= 0))) throw new SplitError("Invalid share count.");
-        return finish(total, ids, allocateByWeights(total, w));
+        const w = Object.values(input.shares);
+        if (w.length === 0) throw new SplitError("Pick at least one person.");
+        if (w.some((x) => !Number.isFinite(x) || x < 0)) throw new SplitError("Invalid share count.");
+        return allocate(total, input.shares);
       }
 
       case "itemized": {
@@ -126,14 +140,11 @@ export function computeSplit(input: SplitInput): SplitResult {
         const rest = [...new Set(input.rest)].filter((id) => !(id in input.fixed));
         if (remainder < 0) throw new SplitError("The fixed amounts already exceed the total.");
         if (rest.length === 0 && remainder !== 0) {
-          throw new SplitError(`${remainder} centavos left over with nobody to split it.`);
+          throw new SplitError(`${formatPHP(remainder)} left over with nobody to split it.`);
         }
         const out: SplitResult = {};
         fixedIds.forEach((id, i) => (out[id] = fixedVals[i]));
-        if (rest.length > 0) {
-          const parts = allocateByWeights(remainder, rest.map(() => 1));
-          rest.forEach((id, i) => (out[id] = parts[i]));
-        }
+        if (rest.length > 0) Object.assign(out, allocate(remainder, evenly(rest)));
         return finish(total, Object.keys(out), Object.values(out));
       }
     }
@@ -157,7 +168,7 @@ function computeItemized(input: Extract<SplitInput, { method: "itemized" }>): Sp
 
   const subtotal: Record<string, number> = {};
   input.items.forEach((item, idx) => {
-    const ids = [...new Set(item.assignedTo)];
+    const ids = [...new Set(item.assignedTo)].sort();
     if (ids.length === 0) {
       throw new SplitError(`Nobody is assigned to "${item.name}".`);
     }
@@ -166,7 +177,7 @@ function computeItemized(input: Extract<SplitInput, { method: "itemized" }>): Sp
     ids.forEach((id, i) => (subtotal[id] = (subtotal[id] ?? 0) + parts[i]));
   });
 
-  const ids = Object.keys(subtotal);
+  const ids = Object.keys(subtotal).sort();
   const result: SplitResult = { ...subtotal };
 
   if (extra > 0) {
@@ -174,10 +185,10 @@ function computeItemized(input: Extract<SplitInput, { method: "itemized" }>): Sp
     let weights = ids.map((id) => subtotal[id]);
     let targets = ids;
     if (sum(weights) === 0) {
-      targets = [...new Set(input.participants ?? ids)];
+      targets = [...new Set(input.participants ?? ids)].sort();
       weights = targets.map(() => 1);
     }
-    const parts = allocateByWeights(extra, weights);
+    const parts = allocateByWeights(extra, weights, total % targets.length);
     targets.forEach((id, i) => (result[id] = (result[id] ?? 0) + parts[i]));
   }
   return finish(total, Object.keys(result), Object.values(result));

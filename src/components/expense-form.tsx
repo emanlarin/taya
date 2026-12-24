@@ -1,13 +1,14 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveExpense } from "@/app/actions";
 import { createClient } from "@/lib/supabase/client";
-import { draftToSplit, splitOnly, type DraftMethod, type ExpenseDraft } from "@/lib/expense-draft";
+import { draftToSplit, splitOnly, type DraftMethod, type ExpenseDraft, type StoredSplit } from "@/lib/expense-draft";
 import { formatPHP, nightsBetween, planSettlements, toCentavos, SplitError } from "@/lib/engine";
 import { Alert, Avatar, Money } from "@/components/ui";
 import { displayName, type Category, type Member } from "@/lib/types";
+import { ExpenseBreakdown } from "@/components/expense-views";
 import { CategoryIcon } from "@/components/icons";
 
 const METHODS: { id: DraftMethod; label: string; help: string }[] = [
@@ -28,13 +29,20 @@ interface Props {
   me: string;
   initial: ExpenseDraft;
   existingReceipt: string | null;
+  /** when editing: the saved split, so untouched shares don't move */
+  stored?: StoredSplit;
 }
 
-export function ExpenseForm({ groupId, expenseId, members, categories, me, initial, existingReceipt }: Props) {
+export function ExpenseForm({ groupId, expenseId, members, categories, me, initial, existingReceipt, stored }: Props) {
   const router = useRouter();
   const [d, setD] = useState<ExpenseDraft>(initial);
   const [overrides, setOverrides] = useState<Record<string, { arrival: string; departure: string }>>(
-    Object.fromEntries(initial.stay.stays.map((s) => [s.userId, { arrival: s.arrival, departure: s.departure }]))
+    // only real exceptions, so changing the booking dates still moves everyone else along
+    Object.fromEntries(
+      initial.stay.stays
+        .filter((s) => s.arrival !== initial.stay.checkIn || s.departure !== initial.stay.checkOut)
+        .map((s) => [s.userId, { arrival: s.arrival, departure: s.departure }])
+    )
   );
   const [file, setFile] = useState<File | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -62,14 +70,14 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
   // Live preview uses the SAME engine as the server. The server recomputes on save regardless.
   const preview = useMemo(() => {
     try {
-      const r = draftToSplit(effective);
+      const r = draftToSplit(effective, stored);
       return { ok: true as const, ...r };
     } catch (e) {
       return { ok: false as const, error: e instanceof SplitError ? e.message : "Can't compute the split." };
     }
-  }, [effective]);
+  }, [effective, stored]);
 
-  const splitIds = useMemo(() => Object.keys(splitOnly(effective) ?? {}), [effective]);
+  const split = useMemo(() => splitOnly(effective, stored), [effective, stored]);
 
   // "After saving" preview: who will pay whom for THIS bill (uses the same engine as the balances page)
   const afterPlan = useMemo(() => {
@@ -88,31 +96,45 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
 
   function submit() {
     setServerError(null);
+    saved.current = true;
+    const fail = (message: string) => {
+      saved.current = false;
+      setServerError(message);
+    };
     start(async () => {
       let receiptPath = existingReceipt;
       if (file) {
-        if (file.size > 5 * 1024 * 1024) return setServerError("Receipt must be 5MB or smaller.");
+        if (file.size > 5 * 1024 * 1024) return fail("Receipt must be 5MB or smaller.");
         const sb = createClient();
         const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
         const path = `${groupId}/${crypto.randomUUID()}/${safe}`;
         const up = await sb.storage.from("receipts").upload(path, file, { contentType: file.type });
-        if (up.error) return setServerError("Couldn't upload the receipt. Try again.");
+        if (up.error) return fail("Couldn't upload the receipt. Try again.");
         receiptPath = path;
       }
       const res = await saveExpense(groupId, expenseId, effective, receiptPath);
-      if (res.error) return setServerError(res.error);
+      if (res.error) return fail(res.error);
       router.push(`/groups/${groupId}`);
       router.refresh();
     });
   }
 
+  const saved = useRef(false); // blocks a second submit while the page is navigating away
   const canSave = preview.ok && d.name.trim().length > 0 && !pending;
+  /** why the button is disabled, or what is about to be saved */
+  const status = !d.name.trim()
+    ? "Enter a name for the expense."
+    : preview.ok
+    ? `${formatPHP(preview.totalCentavos)} · ${Object.keys(preview.splits).length} ${Object.keys(preview.splits).length === 1 ? "person" : "people"}`
+    : d.amount.trim()
+    ? preview.error
+    : "Enter the amount.";
 
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (canSave) submit();
+        if (canSave && !saved.current) submit();
       }}
       className="space-y-6 pb-24"
     >
@@ -299,44 +321,45 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
       </div>
 
       {/* Who paid? One person, several people, or nobody yet (pending bill) */}
-      <PayerCard d={d} set={set} members={members} me={me} nameOf={nameOf} splitIds={splitIds} />
+      <PayerCard d={d} set={set} members={members} me={me} nameOf={nameOf} split={split} />
 
-      {/* Live preview */}
-      <div className="banig-light rounded-xl2 border border-forest-200 p-5" aria-live="polite">
-        <h2 className="font-display text-lg font-extrabold text-forest">Everyone's share</h2>
+      {/* Live preview: the same breakdown the expense page will show */}
+      <div className="banig-light rounded-xl2 border border-forest-200 p-4 sm:p-5" aria-live="polite">
+        <h2 className="mb-3 font-display text-lg font-extrabold text-forest">Preview</h2>
         {preview.ok ? (
           <>
-            <ul className="mt-3 divide-y divide-ivory-300 rounded-2xl bg-ivory-50">
-              {Object.entries(preview.splits).map(([id, c]) => (
-                <li key={id} className="flex items-center gap-3 px-4 py-3">
-                  <Avatar profile={members.find((m) => m.user_id === id)?.profile} size={28} />
-                  <span className="flex-1 text-sm font-semibold">{nameOf(id)}</span>
-                  <Money centavos={c} className="font-bold" />
-                </li>
-              ))}
-            </ul>
-            <p className="mt-2 text-xs text-charcoal-400">Total: <strong>{formatPHP(preview.totalCentavos)}</strong> ✓ matches the amount</p>
+            <ExpenseBreakdown
+              me={me}
+              profileOf={(id) => members.find((m) => m.user_id === id)?.profile}
+              expense={{
+                status: preview.status,
+                amount_centavos: preview.totalCentavos,
+                split_method: d.method,
+                split_meta: preview.meta,
+                payments: preview.payments.map((p) => ({ user_id: p.userId, amount_centavos: p.amountCentavos })),
+                splits: Object.entries(preview.splits).map(([user_id, share_centavos]) => ({ user_id, share_centavos, covered_by: preview.coveredBy[user_id] })),
+              }}
+            />
             {preview.status === "pending" ? (
               <p className="mt-3 rounded-2xl bg-gold-50 p-3 text-sm text-gold-700">
                 <strong>Bill not paid yet.</strong> We&apos;ll save the split now. It won&apos;t change anyone&apos;s balance until someone marks it paid.
               </p>
             ) : afterPlan.length > 0 ? (
               <div className="mt-3 rounded-2xl bg-ivory-50 p-3">
-                <p className="text-xs font-bold uppercase tracking-wider text-charcoal-400">After saving</p>
+                <p className="text-xs font-bold uppercase tracking-wider text-charcoal-400">Who pays whom for this bill</p>
                 <ul className="mt-1 space-y-1 text-sm">
                   {afterPlan.map((t) => (
-                    <li key={`${t.from}-${t.to}`}>
-                      <strong>{nameOf(t.from)}</strong> pays <strong>{nameOf(t.to)}</strong> <span className="font-bold text-terracotta-600">{formatPHP(t.amountCentavos)}</span>
+                    <li key={`${t.from}-${t.to}`} className="flex justify-between gap-3">
+                      <span className="min-w-0 truncate"><strong>{nameOf(t.from)}</strong> → <strong>{nameOf(t.to)}</strong></span>
+                      <span className="shrink-0 font-bold text-terracotta-600">{formatPHP(t.amountCentavos)}</span>
                     </li>
                   ))}
                 </ul>
               </div>
-            ) : (
-              <p className="mt-3 text-sm text-forest">Everyone is even for this bill.</p>
-            )}
+            ) : null}
           </>
         ) : (
-          <p className="mt-2 text-sm text-charcoal-400">{d.amount ? preview.error : "Enter an amount to see the split."}</p>
+          <p className="text-sm text-charcoal-400">{d.amount ? preview.error : "Enter an amount to see the split."}</p>
         )}
       </div>
 
@@ -356,6 +379,7 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
       {serverError && <Alert tone="error">{serverError}</Alert>}
 
       <div className="capiz pb-safe fixed inset-x-0 bottom-[68px] z-30 border-t px-4 py-3 md:static md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
+        <p className={`mb-2 text-xs font-semibold ${preview.ok && d.name.trim() ? "text-forest" : "text-terracotta-600"}`}>{status}</p>
         <button type="submit" disabled={!canSave} className="btn btn-primary w-full md:w-auto">
           {pending ? "Saving…" : expenseId ? "Save changes" : "Save expense"}
         </button>
@@ -413,14 +437,14 @@ function PayerCard({
   members,
   me,
   nameOf,
-  splitIds,
+  split,
 }: {
   d: ExpenseDraft;
   set: <K extends keyof ExpenseDraft>(k: K, v: ExpenseDraft[K]) => void;
   members: Member[];
   me: string;
   nameOf: (id: string) => string;
-  splitIds: string[];
+  split: Record<string, number> | null;
 }) {
   const MODES: { id: ExpenseDraft["payerMode"]; label: string }[] = [
     { id: "one", label: "One person paid" },
@@ -444,12 +468,11 @@ function PayerCard({
   }, 0);
   const left = total - paidSoFar;
   const realPayers = payerIds.filter((id) => (d.payers[id] ?? "").trim() !== "");
-  const coverCandidates = splitIds.filter((id) => !realPayers.includes(id));
+  const coverCandidates = Object.keys(split ?? {}).filter((id) => !realPayers.includes(id));
 
   function ownShares() {
-    const sp = splitOnly(d);
-    if (!sp) return;
-    set("payers", Object.fromEntries(Object.entries(sp).map(([id, c]) => [id, (c / 100).toFixed(2)])));
+    if (!split) return;
+    set("payers", Object.fromEntries(Object.entries(split).map(([id, c]) => [id, (c / 100).toFixed(2)])));
     set("coveredBy", {});
   }
 

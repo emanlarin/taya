@@ -3,8 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { draftToSplit, type ExpenseDraft } from "@/lib/expense-draft";
-import { SplitError, toCentavos, MoneyError } from "@/lib/engine";
+import { draftToSplit, toStoredSplit, type ExpenseDraft, type StoredSplit } from "@/lib/expense-draft";
+import { fetchExpenses, fetchSettlements } from "@/lib/data";
+import { buildLedger } from "@/lib/ledger";
+import { formatPHP, SplitError, toCentavos, MoneyError } from "@/lib/engine";
 import { IMAGE_TYPES, MAX_PROOF_BYTES, MAX_QR_BYTES, PROVIDERS, sniffImage } from "@/lib/payment-providers";
 
 export interface ActionState {
@@ -259,7 +261,18 @@ export async function saveExpense(
   const sb = createClient();
   try {
     if (!draft.name.trim()) return { error: "Enter an expense name." };
-    const { totalCentavos, splits, meta, status, payments, coveredBy } = draftToSplit(draft);
+    // When editing, read what is saved from the database (never from the browser).
+    let stored: StoredSplit | undefined;
+    if (expenseId) {
+      const { data: old } = await sb
+        .from("expenses")
+        .select("split_method, amount_centavos, split_meta, expense_splits(user_id, share_centavos)")
+        .eq("id", expenseId)
+        .eq("group_id", groupId)
+        .maybeSingle();
+      if (old) stored = toStoredSplit({ ...old, splits: old.expense_splits });
+    }
+    const { totalCentavos, splits, meta, status, payments, coveredBy } = draftToSplit(draft, stored);
 
     const { data, error } = await sb.rpc("save_expense_v2", {
       p_expense_id: expenseId,
@@ -281,8 +294,7 @@ export async function saveExpense(
       p_payments: payments.map((p) => ({ user_id: p.userId, amount_centavos: p.amountCentavos })),
     });
     if (error) return { error: friendlyDbError(error.message) };
-    revalidatePath(`/groups/${groupId}`);
-    revalidatePath("/dashboard");
+    revalidateBalances();
     return { id: data as string };
   } catch (e) {
     if (e instanceof SplitError || e instanceof MoneyError) return { error: e.message };
@@ -307,22 +319,23 @@ export async function markExpensePaid(
     if (error.message.includes("already marked")) return { error: "Someone already marked this bill as paid." };
     return { error: friendlyDbError(error.message) };
   }
-  revalidatePath(`/groups/${groupId}`);
-  revalidatePath("/dashboard");
+  revalidateBalances();
   return { ok: "Marked as paid" };
 }
 
-export async function deleteExpense(groupId: string, expenseId: string) {
-  const sb = createClient();
-  await sb.from("expenses").delete().eq("id", expenseId).eq("group_id", groupId);
-  revalidatePath(`/groups/${groupId}`);
-  redirect(`/groups/${groupId}`);
+/** Balances show on the dashboard, group, expense and favorites pages: refresh them all together. */
+function revalidateBalances() {
+  revalidatePath("/", "layout");
 }
+
+const FORMER_MEMBER =
+  "Someone in this expense has left the group. Changing it would reopen their balance, so ask them to rejoin first.";
 
 function friendlyDbError(msg: string): string {
   if (msg.includes("save_expense_v2") || msg.includes("schema cache")) {
     return "The database needs the latest update (run supabase/migrations/0002 in Supabase), then try again.";
   }
+  if (msg.includes("FORMER_MEMBER")) return FORMER_MEMBER;
   if (msg.includes("ARCHIVED")) return "This group is archived. Restore it to change expenses.";
   if (msg.includes("Someone must have paid")) return "Pick who paid, or mark the bill as not paid yet.";
   if (msg.includes("did not pay")) return "A person can only be covered by someone who paid.";
@@ -333,6 +346,22 @@ function friendlyDbError(msg: string): string {
 }
 
 // ---------------------------------------------------------------- settlements
+/**
+ * A claim can't be larger than what is owed right now. Recomputed on the server from the database,
+ * so a screen left open while expenses were edited can't record an outdated amount.
+ */
+async function checkClaim(sb: ReturnType<typeof createClient>, groupId: string, from: string, to: string, amount: number) {
+  const [{ expenses }, settlements] = await Promise.all([fetchExpenses(sb, { groupId }), fetchSettlements(sb, groupId)]);
+  const due = buildLedger(expenses, settlements).plan.find((t) => t.from === from && t.to === to)?.amountCentavos ?? 0;
+  if (amount <= due) return null;
+  revalidateBalances();
+  return due === 0
+    ? "Balances changed: you no longer owe this person. Refresh to see the latest."
+    : `Balances changed: you now owe ${formatPHP(due)}. Refresh and try again.`;
+}
+
+const ALREADY_CLAIMED = "You already marked this as paid. Waiting for them to confirm.";
+
 /** Payer says "I paid". This is only a CLAIM until the receiver confirms. */
 export async function markPaid(
   groupId: string,
@@ -357,8 +386,11 @@ export async function markPaid(
     .eq("status", "pending")
     .limit(1);
   if (existing && existing.length > 0) {
-    return { error: "You already marked this as paid. Waiting for them to confirm." };
+    return { error: ALREADY_CLAIMED };
   }
+
+  const stale = await checkClaim(sb, groupId, user.id, toUser, amountCentavos);
+  if (stale) return { error: stale };
 
   const { error } = await sb.from("settlements").insert({
     group_id: groupId,
@@ -369,7 +401,7 @@ export async function markPaid(
     created_by: user.id,
     status: "pending",
   });
-  if (error) return { error: "Couldn't mark it as paid. Try again." };
+  if (error) return { error: error.code === "23505" ? ALREADY_CLAIMED : "Couldn't mark it as paid. Try again." };
   revalidatePath(`/groups/${groupId}`);
   revalidatePath("/dashboard");
   return { ok: "Marked as paid" };
@@ -387,8 +419,7 @@ export async function respondSettlement(groupId: string, settlementId: string, a
   if (error || !data || data.length === 0) {
     return { error: "Couldn't update this payment. It may already be handled." };
   }
-  revalidatePath(`/groups/${groupId}`);
-  revalidatePath("/dashboard");
+  revalidateBalances();
   return { ok: accept ? "confirmed" : "rejected" };
 }
 
@@ -401,8 +432,7 @@ export async function cancelSettlement(groupId: string, settlementId: string): P
     .eq("status", "pending")
     .select("id");
   if (error || !data || data.length === 0) return { error: "Couldn't cancel. It may already be confirmed." };
-  revalidatePath(`/groups/${groupId}`);
-  revalidatePath("/dashboard");
+  revalidateBalances();
   return { ok: "Cancelled" };
 }
 
@@ -542,14 +572,17 @@ export async function submitPayment(_: ActionState, form: FormData): Promise<Act
 
   const { data: existing } = await sb
     .from("settlements").select("id").eq("group_id", groupId).eq("from_user", user.id).eq("to_user", toUser).eq("status", "pending").limit(1);
-  if (existing && existing.length > 0) return { error: "You already marked this as paid. Waiting for them to confirm." };
+  if (existing && existing.length > 0) return { error: ALREADY_CLAIMED };
+
+  const stale = await checkClaim(sb, groupId, user.id, toUser, amount);
+  if (stale) return { error: stale };
 
   const { data: row, error } = await sb
     .from("settlements")
     .insert({ group_id: groupId, from_user: user.id, to_user: toUser, amount_centavos: amount, method: methodLabel, created_by: user.id, status: "pending" })
     .select("id")
     .single();
-  if (error || !row) return { error: "Couldn't mark it as paid. Try again." };
+  if (error || !row) return { error: error?.code === "23505" ? ALREADY_CLAIMED : "Couldn't mark it as paid. Try again." };
 
   let warn = "";
   if (proof) {
@@ -563,8 +596,7 @@ export async function submitPayment(_: ActionState, form: FormData): Promise<Act
   } else if (methodId) {
     await sb.rpc("attach_payment_proof", { p_settlement: row.id, p_method: methodId, p_receipt: null });
   }
-  revalidatePath(`/groups/${groupId}`);
-  revalidatePath("/dashboard");
+  revalidateBalances();
   return { ok: `Marked as paid${warn}` };
 }
 
@@ -589,8 +621,9 @@ export async function setFavorite(kind: "group" | "expense", targetId: string, o
 export async function removeExpense(groupId: string, expenseId: string): Promise<ActionState> {
   const sb = createClient();
   const { data, error } = await sb.from("expenses").delete().eq("id", expenseId).eq("group_id", groupId).select("id");
+  if (error?.message.includes("FORMER_MEMBER")) return { error: FORMER_MEMBER };
+  if (error?.message.includes("ARCHIVED")) return { error: "This group is archived. Restore it to change expenses." };
   if (error || !data?.length) return { error: "Couldn't delete the expense." };
-  revalidatePath(`/groups/${groupId}`);
-  revalidatePath("/dashboard");
+  revalidateBalances();
   return { ok: "Deleted" };
 }

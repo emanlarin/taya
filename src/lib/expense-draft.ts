@@ -65,6 +65,55 @@ function parseOptional(v: string | undefined): number | null {
   return toCentavos(v);
 }
 
+/** The split as it is currently saved, when editing. */
+export interface StoredSplit {
+  method: string;
+  totalCentavos: number;
+  meta: Record<string, unknown>;
+  splits: Record<string, number>;
+}
+
+export function toStoredSplit(e: {
+  split_method: string;
+  amount_centavos: number;
+  split_meta: Record<string, unknown>;
+  splits: { user_id: string; share_centavos: number }[];
+}): StoredSplit {
+  return {
+    method: e.split_method,
+    totalCentavos: e.amount_centavos,
+    meta: e.split_meta,
+    splits: Object.fromEntries(e.splits.map((s) => [s.user_id, s.share_centavos])),
+  };
+}
+
+/** Order-independent form of split_meta (the database reorders object keys). */
+function canonical(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(canonical).sort().join(",")}]`;
+  if (v && typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    return `{${Object.keys(o).sort().map((k) => `${JSON.stringify(k)}:${canonical(o[k])}`).join(",")}}`;
+  }
+  return JSON.stringify(v) ?? "null";
+}
+
+/**
+ * Editing a name, date or payer must not move anyone's centavos. If the split inputs are exactly
+ * what was saved (and the saved shares are sound), keep the saved shares.
+ */
+function keepSaved(
+  method: DraftMethod,
+  part: Pick<DraftResult, "totalCentavos" | "splits" | "meta">,
+  stored?: StoredSplit
+): Record<string, number> {
+  if (!stored || stored.method !== method || stored.totalCentavos !== part.totalCentavos) return part.splits;
+  const saved = Object.values(stored.splits).reduce((a, b) => a + b, 0);
+  const samePeople = canonical(Object.keys(stored.splits)) === canonical(Object.keys(part.splits));
+  return saved === part.totalCentavos && samePeople && canonical(stored.meta) === canonical(part.meta)
+    ? stored.splits
+    : part.splits;
+}
+
 /** Throws SplitError with a friendly message if the draft is not valid. */
 function splitPart(d: ExpenseDraft): Pick<DraftResult, "totalCentavos" | "splits" | "meta"> {
   try {
@@ -150,6 +199,8 @@ function splitPart(d: ExpenseDraft): Pick<DraftResult, "totalCentavos" | "splits
       case "accommodation": {
         const fixed: Record<string, number> = {};
         for (const [id, v] of Object.entries(d.stay.fixed)) {
+          // someone removed from the stay must not still be charged their old fixed amount
+          if (!d.stay.stays.some((s) => s.userId === id)) continue;
           const c = parseOptional(v);
           if (c !== null && c > 0) fixed[id] = c;
         }
@@ -212,7 +263,9 @@ export function draftFromExpense(
   d.coveredBy = Object.fromEntries(e.splits.filter((s) => s.covered_by).map((s) => [s.user_id, s.covered_by as string]));
   d.notes = e.notes ?? "";
   d.method = (e.split_method as DraftMethod) ?? "equal";
-  d.participants = e.splits.map((s) => s.user_id);
+  // for per-night bills the guest list is the saved stays, not everyone who has a share
+  const guests = d.method === "accommodation" ? (meta.stays as { userId: string }[] | undefined) : undefined;
+  d.participants = guests?.map((s) => s.userId) ?? e.splits.map((s) => s.user_id);
 
   const mapPesos = (o: Record<string, number> | undefined) =>
     Object.fromEntries(Object.entries(o ?? {}).map(([k, v]) => [k, pesos(v)]));
@@ -251,7 +304,8 @@ export function draftFromExpense(
 }
 
 export function emptyDraft(memberIds: string[], me: string): ExpenseDraft {
-  const today = new Date().toISOString().slice(0, 10);
+  // Philippine calendar date (the server runs in UTC, which is "yesterday" before 8 AM here)
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
   return {
     name: "",
     amount: "",
@@ -285,6 +339,7 @@ function paymentsPart(d: ExpenseDraft, total: number): { status: "pending" | "pa
   try {
     for (const [userId, v] of Object.entries(d.payers)) {
       const c = parseOptional(v);
+      if (c !== null && c < 0) throw new SplitError("A payment can't be negative.");
       if (c !== null && c > 0) payments.push({ userId, amountCentavos: c });
     }
   } catch (e) {
@@ -300,8 +355,9 @@ function paymentsPart(d: ExpenseDraft, total: number): { status: "pending" | "pa
 }
 
 /** Throws a SplitError with a friendly message if the draft is not valid. */
-export function draftToSplit(d: ExpenseDraft): DraftResult {
-  const part = splitPart(d);
+export function draftToSplit(d: ExpenseDraft, stored?: StoredSplit): DraftResult {
+  const computed = splitPart(d);
+  const part = { ...computed, splits: keepSaved(d.method, computed, stored) };
   const { status, payments } = paymentsPart(d, part.totalCentavos);
   const payerIds = new Set(payments.map((p) => p.userId));
   const coveredBy: Record<string, string> = {};
@@ -319,9 +375,9 @@ export function guessPayerMode(e: { status: string; payments: { user_id: string 
 }
 
 /** The split alone (ignoring who paid). null if the split itself isn't valid yet. */
-export function splitOnly(d: ExpenseDraft): Record<string, number> | null {
+export function splitOnly(d: ExpenseDraft, stored?: StoredSplit): Record<string, number> | null {
   try {
-    return splitPart(d).splits;
+    return keepSaved(d.method, splitPart(d), stored);
   } catch {
     return null;
   }

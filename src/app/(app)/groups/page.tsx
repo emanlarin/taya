@@ -41,7 +41,7 @@ export default async function GroupsPage({ searchParams }: { searchParams: { pic
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
           {groups.map((g) => (
-            <li key={g.id} className="card flex items-center pr-1 transition hover:shadow-lift">
+            <li key={g.id} className="card flex min-w-0 items-center pr-1 transition hover:shadow-lift">
               <Link
                 href={picking ? `/groups/${g.id}/expenses/new` : `/groups/${g.id}`}
                 className="flex min-h-[44px] min-w-0 flex-1 items-center gap-4 p-4"
