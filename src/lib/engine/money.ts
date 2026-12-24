@@ -10,20 +10,33 @@ export class MoneyError extends Error {
   }
 }
 
+/** Largest amount Taya accepts (₱1,000,000,000.00). Keeps every sum well inside exact integer range. */
+export const MAX_CENTAVOS = 100_000_000_000;
+
 /** Parse a user-typed peso value ("1,250.50", 1250.5, "₱300") into centavos. */
 export function toCentavos(input: string | number): number {
   if (typeof input === "number") {
     if (!Number.isFinite(input)) throw new MoneyError("Invalid amount.");
-    return Math.round(input * 100);
+    return limit(Math.round(input * 100));
   }
-  const cleaned = input.replace(/[₱,\s]/g, "").replace(/^PHP/i, "");
+  const raw = input.replace(/[₱\s]/g, "").replace(/^PHP/i, "");
+  // Commas are only thousands separators: "12,50" must not silently become ₱1,250.
+  if (raw.includes(",") && !/^-?\d{1,3}(,\d{3})+(\.\d{0,2})?$/.test(raw)) {
+    throw new MoneyError("Check the commas. Use a dot for centavos, like 1,250.50");
+  }
+  const cleaned = raw.replace(/,/g, "").replace(/^(-?)\./, "$10.");
   if (!/^-?\d+(\.\d{0,2})?$/.test(cleaned)) {
     throw new MoneyError("Invalid amount. Use a format like 1250.50");
   }
   const negative = cleaned.startsWith("-");
   const [whole, frac = ""] = cleaned.replace("-", "").split(".");
   const centavos = parseInt(whole, 10) * 100 + parseInt(frac.padEnd(2, "0") || "0", 10);
-  return negative ? -centavos : centavos;
+  return limit(negative ? -centavos : centavos);
+}
+
+function limit(centavos: number): number {
+  if (Math.abs(centavos) > MAX_CENTAVOS) throw new MoneyError("That amount is too large.");
+  return centavos;
 }
 
 export function formatPHP(centavos: number, opts: { showSign?: boolean } = {}): string {

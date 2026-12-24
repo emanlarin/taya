@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getAuthUser } from "@/lib/supabase/user";
-import { computeNetBalances, planSettlements, formatPHP } from "@/lib/engine";
-import { payerLabel, toRecord } from "@/lib/expense-records";
+import { formatPHP } from "@/lib/engine";
+import { buildLedger } from "@/lib/ledger";
+import { ExpenseRow } from "@/components/expense-views";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { Avatar, EmptyState, Money, GroupAvatar } from "@/components/ui";
-import { displayName, type Category, type Expense, type Group, type Profile, type Settlement } from "@/lib/types";
-import { fetchExpenses, getCategories, getFavoriteKeys } from "@/lib/data";
+import { displayName, type Category, type Expense, type Group, type Profile } from "@/lib/types";
+import { fetchExpenses, fetchSettlements, getCategories, getFavoriteKeys } from "@/lib/data";
 import { FavoriteButton, FavoritesSection } from "@/components/favorites";
-import { CategoryBadge, Icon } from "@/components/icons";
+import { Icon } from "@/components/icons";
 
 export const metadata = { title: "Home" };
 export const dynamic = "force-dynamic";
@@ -19,21 +20,21 @@ export default async function Dashboard() {
   const me = user!.id;
 
   // RLS guarantees we only ever receive groups/expenses the user belongs to.
-  const [{ data: groupsRaw }, cats, { data: profile }, favKeys, e, st, m] = await Promise.all([
+  const [{ data: groupsRaw, error: groupsError }, cats, { data: profile }, favKeys, e, settlements, m] = await Promise.all([
     sb.from("groups").select("*").order("created_at", { ascending: false }),
     getCategories(sb),
     sb.from("profiles").select("id, full_name, nickname, avatar_url").eq("id", me).maybeSingle(),
     getFavoriteKeys(sb),
     fetchExpenses(sb, {}),
-    sb.from("settlements").select("*").order("created_at", { ascending: false }),
+    fetchSettlements(sb),
     sb.from("group_members").select("profiles(id, full_name, nickname, avatar_url)"),
   ]);
+  if (groupsError) throw new Error(`Couldn't load groups: ${groupsError.message}`);
   // Archived groups still count toward what you owe / are owed, so balances never silently disappear.
   const allGroups = (groupsRaw ?? []) as Group[];
   const groups = allGroups.filter((g) => !g.archived_at);
 
   const expenses: Expense[] = e.expenses;
-  const settlements = (st.data ?? []) as Settlement[];
   const names = new Map<string, Profile>();
   ((m.data ?? []) as unknown as { profiles: Profile | Profile[] }[]).forEach((r) => {
     const p = Array.isArray(r.profiles) ? r.profiles[0] : r.profiles;
@@ -46,16 +47,14 @@ export default async function Dashboard() {
   const groupNet = new Map<string, number>();
   const unpaidMine: { groupId: string; amount: number }[] = []; // my payments nobody has marked yet
   for (const g of allGroups) {
-    const ge = expenses.filter((x) => x.group_id === g.id);
-    const gs = settlements.filter((x) => x.group_id === g.id);
-    const recs = ge.map(toRecord);
-    const sr = gs.map((x) => ({ fromUser: x.from_user, toUser: x.to_user, amountCentavos: x.amount_centavos, status: x.status }));
-    const net = computeNetBalances(recs, sr);
-    const mine = net[me] ?? 0;
+    const ledger = buildLedger(
+      expenses.filter((x) => x.group_id === g.id),
+      settlements.filter((x) => x.group_id === g.id)
+    );
+    const mine = ledger.net[me] ?? 0;
     groupNet.set(g.id, mine);
-    for (const t of planSettlements(recs, sr)) {
-      const claimed = gs.some((x) => x.status === "pending" && x.from_user === t.from && x.to_user === t.to);
-      if (t.from === me && !claimed) unpaidMine.push({ groupId: g.id, amount: t.amountCentavos });
+    for (const t of ledger.plan) {
+      if (t.from === me && t.remainingCentavos > 0) unpaidMine.push({ groupId: g.id, amount: t.remainingCentavos });
     }
     if (mine > 0) owedToMe += mine;
     else iOwe += -mine;
@@ -142,7 +141,7 @@ export default async function Dashboard() {
               const net = groupNet.get(g.id) ?? 0;
               const c = catOf(g.category_id);
               return (
-                <li key={g.id} className="card flex items-center pr-1 transition hover:shadow-lift">
+                <li key={g.id} className="card flex min-w-0 items-center pr-1 transition hover:shadow-lift">
                   <Link href={`/groups/${g.id}`} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-4 p-4">
                     <GroupAvatar name={g.name} photoUrl={g.photo_url} />
                     <span className="min-w-0 flex-1">
@@ -167,37 +166,27 @@ export default async function Dashboard() {
       </section>
 
       <div className="grid gap-8 lg:grid-cols-2">
-        <section>
+        <section className="min-w-0">
           <h2 className="mb-3 font-display text-xl font-extrabold text-forest">Recent expenses</h2>
           {recentExpenses.length === 0 ? (
             <p className="card p-5 text-sm text-charcoal-400">No expenses yet.</p>
           ) : (
             <ul className="card divide-y divide-ivory-300">
-              {recentExpenses.map((x) => {
-                const myShare = x.splits.find((s) => s.user_id === me)?.share_centavos ?? 0;
-                return (
-                  <li key={x.id}>
-                    <Link href={`/groups/${x.group_id}/expenses/${x.id}`} className="flex items-center gap-3 p-4 hover:bg-forest-50/50">
-                      <CategoryBadge slug={catOf(x.category_id)?.slug} size={40} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-bold">{x.name}</span>
-                        <span className="block truncate text-xs text-charcoal-400">
-                          {groupName(x.group_id)} · {x.status === "pending" ? "not paid yet" : <>paid by {payerLabel(x, me, (id) => names.get(id))}</>}
-                        </span>
-                      </span>
-                      <span className="text-right">
-                        <Money centavos={x.amount_centavos} className="block text-sm font-bold" />
-                        <span className="block text-xs text-charcoal-400">your share: <Money centavos={myShare} /></span>
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
+              {recentExpenses.map((x) => (
+                <ExpenseRow
+                  key={x.id}
+                  expense={x}
+                  me={me}
+                  profileOf={(id) => names.get(id)}
+                  categorySlug={catOf(x.category_id)?.slug}
+                  context={groupName(x.group_id)}
+                />
+              ))}
             </ul>
           )}
         </section>
 
-        <section>
+        <section className="min-w-0">
           <h2 className="mb-3 font-display text-xl font-extrabold text-forest">Recent payments</h2>
           {recentSettlements.length === 0 ? (
             <p className="card p-5 text-sm text-charcoal-400">No confirmed payments yet.</p>

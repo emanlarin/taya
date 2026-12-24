@@ -115,7 +115,7 @@ export function FavoritesSection({ groups, expenses, compact = false }: { groups
       {g.length > 0 && (
         <ul className="grid gap-3 sm:grid-cols-2">
           {g.map((x) => (
-            <li key={x.id} className="card anim-pop flex items-center pr-1 transition hover:shadow-lift">
+            <li key={x.id} className="card anim-pop flex min-w-0 items-center pr-1 transition hover:shadow-lift">
               <Link href={`/groups/${x.id}`} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 p-4">
                 <GroupAvatar name={x.name} photoUrl={x.photoUrl} size={44} />
                 <span className="min-w-0">

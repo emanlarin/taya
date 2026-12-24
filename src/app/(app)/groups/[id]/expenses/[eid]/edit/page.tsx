@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getAuthUser } from "@/lib/supabase/user";
 import { getCategories, getGroupBundle } from "@/lib/data";
-import { draftFromExpense } from "@/lib/expense-draft";
+import { draftFromExpense, toStoredSplit } from "@/lib/expense-draft";
 import { ExpenseForm } from "@/components/expense-form";
 import { BackLink, PageHeader } from "@/components/ui";
 
@@ -30,6 +30,7 @@ export default async function EditExpense({ params }: { params: { id: string; ei
         me={user!.id}
         initial={draftFromExpense(e, bundle.members.map((m) => m.user_id), user!.id)}
         existingReceipt={e.receipt_path}
+        stored={toStoredSplit(e)}
       />
     </div>
   );

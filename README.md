@@ -9,7 +9,8 @@ Group expense-sharing for Filipinos: restaurant bills, Airbnb stays, trips, gas,
 ```bash
 npm install
 cp .env.example .env.local      # fill in your Supabase URL + anon key
-npm test                        # 27 engine tests (money, splits, nights, settlements)
+npm test                        # money, splits, nights, settlements, ledger
+npm run test:db                 # migrations + integrity/RLS checks on a throwaway local Postgres
 npm run dev                     # http://localhost:3000
 ```
 
@@ -21,6 +22,7 @@ npm run dev                     # http://localhost:3000
    Then run `supabase/migrations/0004_favorites_simple_categories.sql` (favorites + the 6 simple categories; existing items are remapped).
    Then run `supabase/migrations/0005_group_photos.sql` (group photos). Run it before deploying code that uses it.
    Then run `supabase/migrations/0006_group_management.sql` (archive / restore / delete / leave rules and audit log; needs 0002).
+   Then run `supabase/migrations/0007_balance_integrity.sql` (balance integrity rules; needs 0002 and 0006, safe to re-run). Afterwards run `supabase/audit.sql` (read-only): each query should return no rows.
 3. **Authentication → URL Configuration**: set *Site URL* to your deployed URL (and add `http://localhost:3000/auth/callback` and `https://YOUR-DOMAIN/auth/callback` to *Redirect URLs*).
 4. **Authentication → Providers → Email**: keep email confirmation on for production.
 5. **Settings → API**: copy the Project URL and the **anon** key into `.env.local`.
@@ -46,6 +48,7 @@ src/lib/engine/                     pure, tested money logic (no React, no DB)
   split.ts          equal · unequal · percentage · shares · itemized · custom
   accommodation.ts  night-weighted Airbnb/hotel split
   settle.ts         net balances + debt simplification
+src/lib/ledger.ts                   the one place balances/totals are derived for every screen
 src/lib/expense-draft.ts            form state → engine input (shared client/server)
 src/app/actions.ts                  server actions (re-validate everything)
 src/app/(app)/…                     dashboard, groups, expenses, alerts, settings

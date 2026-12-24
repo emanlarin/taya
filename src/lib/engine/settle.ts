@@ -147,7 +147,46 @@ export function planSettlements(expenses: ExpenseRecord[], settlements: Settleme
     push({ from, to, amountCentavos: v });
   }
   for (const t of simplifyDebts(pool)) push(t);
-  return [...merged.values()];
+  return cancelCycles([...merged.values()]);
+}
+
+/**
+ * Removes money that would only travel in a circle (A pays B while B pays A, or longer loops).
+ * Nobody's net balance changes. Afterwards, if every balance is zero there are no payments left,
+ * so "All settled" and "you still have to pay" can never both be shown.
+ */
+function cancelCycles(transfers: Transfer[]): Transfer[] {
+  const live = transfers.map((t) => ({ ...t })).sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to));
+
+  const findCycle = (): Transfer[] | null => {
+    const done = new Set<string>();
+    const path: Transfer[] = [];
+    const visit = (node: string): Transfer[] | null => {
+      const seen = path.findIndex((t) => t.from === node);
+      if (seen !== -1) return path.slice(seen);
+      if (done.has(node)) return null;
+      for (const t of live) {
+        if (t.from !== node || t.amountCentavos === 0) continue;
+        path.push(t);
+        const found = visit(t.to);
+        if (found) return found;
+        path.pop();
+      }
+      done.add(node);
+      return null;
+    };
+    for (const t of live) {
+      const found = visit(t.from);
+      if (found) return found;
+    }
+    return null;
+  };
+
+  for (let cycle = findCycle(); cycle; cycle = findCycle()) {
+    const m = Math.min(...cycle.map((t) => t.amountCentavos));
+    for (const t of cycle) t.amountCentavos -= m;
+  }
+  return live.filter((t) => t.amountCentavos > 0);
 }
 
 /**
@@ -167,7 +206,8 @@ export function planSettlements(expenses: ExpenseRecord[], settlements: Settleme
 export function simplifyDebts(net: Record<string, number>): Transfer[] {
   const debtors: { id: string; amt: number }[] = [];
   const creditors: { id: string; amt: number }[] = [];
-  for (const [id, v] of Object.entries(net)) {
+  // sorted so the same balances always give the same plan, on every screen
+  for (const [id, v] of Object.entries(net).sort(([a], [b]) => a.localeCompare(b))) {
     if (v < 0) debtors.push({ id, amt: -v });
     else if (v > 0) creditors.push({ id, amt: v });
   }

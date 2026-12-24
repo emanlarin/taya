@@ -3,8 +3,9 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getAuthUser } from "@/lib/supabase/user";
 import { getCategories, getGroupBundle } from "@/lib/data";
-import { computeNetBalances, planSettlements, formatPHP } from "@/lib/engine";
-import { payerLabel, toRecord } from "@/lib/expense-records";
+import { formatPHP } from "@/lib/engine";
+import { buildLedger } from "@/lib/ledger";
+import { ExpenseRow, personName } from "@/components/expense-views";
 import { Avatar, BackLink, EmptyState, Money, ProgressBar, StatusChip, timeAgo } from "@/components/ui";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { displayName } from "@/lib/types";
@@ -15,8 +16,8 @@ import { GroupSettings, type BalanceInfo } from "./group-settings";
 import { recordsCsv } from "@/lib/records-csv";
 import { GroupPhoto } from "./group-photo";
 import { getPaymentMethods, signProofs } from "@/lib/payment-data";
-import { InvitePanel, MemberActions, PayButton, PaymentWatcher, PendingActions, ReminderButton, SettledCelebration, type ClaimInfo } from "./group-client";
-import { CategoryBadge, CategoryIcon, Icon } from "@/components/icons";
+import { InvitePanel, MemberActions, PaymentWatcher, PendingActions, ReminderButton, SettledCelebration, type ClaimInfo } from "./group-client";
+import { CategoryIcon, Icon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
 
@@ -58,12 +59,11 @@ export default async function GroupPage({
   const { group, members, expenses, settlements, upgraded } = bundle;
 
   const profileOf = (id: string) => members.find((m) => m.user_id === id)?.profile;
-  const nameOf = (id: string) => (id === me ? "You" : displayName(profileOf(id)));
+  const nameOf = (id: string) => personName(id, me, profileOf);
   const myRole = members.find((m) => m.user_id === me)?.role ?? "member";
   const isAdmin = myRole === "owner" || myRole === "admin";
   const cat = cats.find((c) => c.id === group.category_id);
 
-  const records = expenses.map(toRecord);
   const archived = !!group.archived_at;
   const balanceInfo = (!infoRes || infoRes.error ? null : infoRes.data) as BalanceInfo | null;
   const audit = (!auditRes || auditRes.error ? [] : auditRes.data ?? []) as { action: string; actor: string | null; created_at: string; details: Record<string, string> }[];
@@ -75,18 +75,12 @@ export default async function GroupPage({
         ])
       : [[], new Map<string, string>()];
   const methodsOf = (uid: string) => allMethods.filter((m) => m.user_id === uid);
-  const settleRecs = settlements.map((s) => ({ fromUser: s.from_user, toUser: s.to_user, amountCentavos: s.amount_centavos, status: s.status }));
-  const net = computeNetBalances(records, settleRecs);
-  const transfers = planSettlements(records, settleRecs);
-  const pendingBills = expenses.filter((e) => e.status === "pending");
-  const pendingBillsTotal = pendingBills.reduce((a, e) => a + e.amount_centavos, 0);
+  const ledger = buildLedger(expenses, settlements);
+  const { net, plan: transfers, pendingBills, pendingClaims: pending, confirmed: confirmedSettlements } = ledger;
   const payerOptions = members.map((m) => ({ id: m.user_id, name: displayName(m.profile) }));
-  const totalSpent = expenses.reduce((a, e) => a + e.amount_centavos, 0);
-  const pending = settlements.filter((s) => s.status === "pending");
   const history = settlements.filter((s) => s.status !== "pending");
-  const pendingClaim = (from: string, to: string) => pending.find((s) => s.from_user === from && s.to_user === to);
-  const confirmedSettlements = settlements.filter((s) => s.status === "confirmed");
-  const unpaidTransfers = transfers.filter((t) => !pendingClaim(t.from, t.to));
+  const claimsFor = (from: string, to: string) => pending.filter((s) => s.from_user === from && s.to_user === to);
+  const unpaidTransfers = transfers.filter((t) => t.remainingCentavos > 0);
   const waitingCount = pending.length;
   const orphanPending = pending.filter((s) => !transfers.some((t) => t.from === s.from_user && t.to === s.to_user));
   const totalOwed = transfers.reduce((a, t) => a + t.amountCentavos, 0);
@@ -97,6 +91,14 @@ export default async function GroupPage({
     (a, b) =>
       Number(b.from === me || b.to === me) - Number(a.from === me || a.to === me) || b.amountCentavos - a.amountCentavos
   );
+  // current members, plus anyone who left while money is still attached to them
+  const balanceIds = [...new Set([...members.map((m) => m.user_id), ...Object.keys(net).filter((id) => net[id] !== 0)])];
+  const myNet = net[me] ?? 0;
+  const months = new Map<string, typeof expenses>();
+  for (const e of expenses) {
+    const label = new Date(e.expense_date + "T00:00").toLocaleDateString("en-PH", { month: "long", year: "numeric" });
+    months.set(label, [...(months.get(label) ?? []), e]);
+  }
   const claims: ClaimInfo[] = settlements.map((s) => ({
     id: s.id,
     status: s.status,
@@ -127,15 +129,10 @@ export default async function GroupPage({
       )}
 
       <header className="banig mb-6 rounded-xl3 p-5 text-ivory shadow-lift sm:p-7">
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="mb-3">
               <GroupPhoto groupId={group.id} name={group.name} photoUrl={group.photo_url} canEdit={isAdmin} />
             </div>
-            <p className="flex items-center gap-1.5 text-sm font-semibold text-gold-300">{cat && <CategoryIcon slug={cat.slug} size={16} />}{cat ? cat.label : "Group"}</p>
-            <h1 className="mt-1 break-words font-display text-2xl font-extrabold sm:text-4xl">{group.name}</h1>
-            {group.description && <p className="mt-1 text-sm text-ivory/80">{group.description}</p>}
-          </div>
           <div className="flex shrink-0 items-center gap-1">
             <FavoriteButton kind="group" id={group.id} label={group.name} className="text-ivory hover:!bg-ivory/10" />
             {!archived && (
@@ -148,16 +145,20 @@ export default async function GroupPage({
             </Link>
           </div>
         </div>
+        <div className="mt-3 min-w-0">
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-gold-300">{cat && <CategoryIcon slug={cat.slug} size={16} />}{cat ? cat.label : "Group"}</p>
+            <h1 className="mt-1 break-words font-display text-2xl font-extrabold sm:text-4xl">{group.name}</h1>
+            {group.description && <p className="mt-1 text-sm text-ivory/80">{group.description}</p>}
+        </div>
         <dl className="mt-5 grid grid-cols-2 gap-3 text-sm">
           <div className="rounded-2xl bg-ivory/10 p-3">
             <dt className="text-xs text-ivory/70">Total spent</dt>
-            <dd className="font-display text-xl font-extrabold"><Money centavos={totalSpent} /></dd>
+            <dd className="font-display text-xl font-extrabold"><Money centavos={ledger.spentCentavos} /></dd>
+            {pendingBills.length > 0 && <dd className="text-[11px] text-ivory/70">+ {formatPHP(ledger.pendingBillsCentavos)} not paid yet</dd>}
           </div>
           <div className="rounded-2xl bg-ivory/10 p-3">
-            <dt className="text-xs text-ivory/70">Your balance</dt>
-            <dd className="font-display text-xl font-extrabold">
-              {(net[me] ?? 0) === 0 ? "All settled" : (net[me] ?? 0) > 0 ? `+${formatPHP(net[me])}` : formatPHP(net[me])}
-            </dd>
+            <dt className="text-xs text-ivory/70">{myNet > 0 ? "You get back" : myNet < 0 ? "You owe" : "Your balance"}</dt>
+            <dd className="font-display text-xl font-extrabold">{myNet === 0 ? "All settled" : formatPHP(Math.abs(myNet))}</dd>
           </div>
         </dl>
       </header>
@@ -177,6 +178,15 @@ export default async function GroupPage({
         ))}
       </nav>
 
+      {ledger.broken.length > 0 && (
+        <p role="alert" className="mb-5 rounded-2xl bg-terracotta-50 p-3 text-sm text-terracotta-700">
+          <strong>Check these records, their amounts don&apos;t add up:</strong>{" "}
+          {ledger.broken.map((e, i) => (
+            <span key={e.id}>{i > 0 && ", "}<Link className="font-bold underline" href={`/groups/${group.id}/expenses/${e.id}`}>{e.name}</Link></span>
+          ))}
+        </p>
+      )}
+
       {tab === "expenses" && (
         <section aria-label="Expenses" className="space-y-6">
           {!upgraded && (
@@ -188,7 +198,7 @@ export default async function GroupPage({
             <div>
               <h2 className="mb-1 font-display text-lg font-extrabold text-forest">Bills to pay</h2>
               <p className="mb-3 text-xs text-charcoal-400">
-                {pendingBills.length} bill{pendingBills.length > 1 ? "s" : ""} ({formatPHP(pendingBillsTotal)}) not paid yet. Balances change once someone pays.
+                {pendingBills.length} bill{pendingBills.length > 1 ? "s" : ""} ({formatPHP(ledger.pendingBillsCentavos)}) not paid yet. Balances change once someone pays.
               </p>
               <ul className="card divide-y divide-ivory-300 border-gold-300">
                 {pendingBills.map((e) => (
@@ -212,34 +222,25 @@ export default async function GroupPage({
               action={archived ? undefined : <Link href={`/groups/${group.id}/expenses/new`} className="btn btn-accent">+ Add an expense</Link>}
             />
           ) : (
-            <ul className="card divide-y divide-ivory-300">
-              {expenses.map((e) => {
-                const mine = e.splits.find((s) => s.user_id === me)?.share_centavos;
-                return (
-                  <li key={e.id} className="flex items-center pr-1">
-                    <Link href={`/groups/${group.id}/expenses/${e.id}`} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 p-4 hover:bg-forest-50/50">
-                      <CategoryBadge slug={cats.find((c) => c.id === e.category_id)?.slug} />
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-2 truncate font-bold">
-                          <span className="truncate">{e.name}</span>
-                          {e.status === "pending" && <span className="shrink-0 rounded-full bg-gold-50 px-2 py-0.5 text-[11px] font-bold text-gold-700">Pending</span>}
-                        </span>
-                        <span className="block truncate text-xs text-charcoal-400">
-                          {new Date(e.expense_date + "T00:00").toLocaleDateString("en-PH", { month: "short", day: "numeric" })} · {e.status === "pending" ? "not paid yet" : <>paid by {payerLabel(e, me, profileOf)}</>}
-                        </span>
-                      </span>
-                      <span className="text-right">
-                        <Money centavos={e.amount_centavos} className="block font-bold" />
-                        <span className="block text-xs text-charcoal-400">
-                          {mine !== undefined ? <>your share: <Money centavos={mine} /></> : "not included"}
-                        </span>
-                      </span>
-                    </Link>
-                    <FavoriteButton kind="expense" id={e.id} label={e.name} />
-                  </li>
-                );
-              })}
-            </ul>
+            <div className="space-y-5">
+              {[...months].map(([month, list]) => (
+                <div key={month}>
+                  <h2 className="mb-2 px-1 text-xs font-bold uppercase tracking-wider text-charcoal-400">{month}</h2>
+                  <ul className="card divide-y divide-ivory-300">
+                    {list.map((e) => (
+                      <ExpenseRow
+                        key={e.id}
+                        expense={e}
+                        me={me}
+                        profileOf={profileOf}
+                        categorySlug={cats.find((c) => c.id === e.category_id)?.slug}
+                        action={<FavoriteButton kind="expense" id={e.id} label={e.name} />}
+                      />
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
           )}
         </section>
       )}
@@ -276,7 +277,7 @@ export default async function GroupPage({
             ) : (
               <ul className="card divide-y divide-ivory-300">
                 {sortedTransfers.map((t) => {
-                  const claim = pendingClaim(t.from, t.to);
+                  const claims = claimsFor(t.from, t.to);
                   const mine = t.from === me || t.to === me;
                   return (
                     <li key={`${t.from}-${t.to}`} className={`flex flex-wrap items-center gap-3 p-4 ${mine ? "bg-gold-50/40" : ""}`}>
@@ -284,28 +285,39 @@ export default async function GroupPage({
                       <span className="min-w-0 flex-1 text-sm">
                         <strong>{nameOf(t.from)}</strong> {t.from === me ? "pay" : "pays"} <strong>{nameOf(t.to)}</strong>
                         <span className="mt-0.5 block text-xl font-extrabold text-terracotta-600"><Money centavos={t.amountCentavos} /></span>
-                        <span className="mt-1.5 flex flex-wrap items-center gap-2">
-                          <StatusChip status={claim ? "waiting" : "unpaid"} />
-                          {claim && (
-                            <span className="text-xs text-charcoal-400">
-                              marked {timeAgo(claim.created_at)}{claim.method ? ` · ${claim.method}` : ""}
-                            </span>
-                          )}
-                          {claim && claim.receipt_path && proofUrls.get(claim.receipt_path!) && (
-                            <a href={proofUrls.get(claim.receipt_path!)} target="_blank" rel="noopener noreferrer" className="text-xs font-bold text-forest underline">
-                              View receipt
-                            </a>
-                          )}
-                        </span>
+                        {claims.length === 0 && <span className="mt-1.5 block"><StatusChip status="unpaid" /></span>}
                       </span>
 
-                      {claim ? (
-                        <PendingActions groupId={group.id} settlementId={claim.id} isReceiver={claim.to_user === me} isCreator={claim.created_by === me} />
-                      ) : t.from === me ? (
-                        <PayFlow groupId={group.id} to={t.to} toName={displayName(profileOf(t.to))} amountCentavos={t.amountCentavos} methods={methodsOf(t.to)} />
-                      ) : t.to === me ? (
-                        <ReminderButton groupId={group.id} to={t.from} toName={displayName(profileOf(t.from))} amountCentavos={t.amountCentavos} />
-                      ) : null}
+                      {claims.length === 0 &&
+                        (t.from === me ? (
+                          <PayFlow groupId={group.id} to={t.to} toName={nameOf(t.to)} amountCentavos={t.amountCentavos} methods={methodsOf(t.to)} />
+                        ) : t.to === me ? (
+                          <ReminderButton groupId={group.id} to={t.from} toName={nameOf(t.from)} amountCentavos={t.amountCentavos} />
+                        ) : null)}
+
+                      {/* each claim shows ITS amount: that is what "Got it" confirms */}
+                      {claims.map((claim) => (
+                        <div key={claim.id} className="flex w-full flex-wrap items-center justify-between gap-2 rounded-2xl bg-ivory-200 p-3">
+                          <span className="min-w-0 text-sm">
+                            <span className="block font-bold"><Money centavos={claim.amount_centavos} /> sent</span>
+                            <span className="mt-1 flex flex-wrap items-center gap-2">
+                              <StatusChip status="waiting" />
+                              <span className="text-xs text-charcoal-400">marked {timeAgo(claim.created_at)}{claim.method ? ` · ${claim.method}` : ""}</span>
+                              {claim.receipt_path && proofUrls.get(claim.receipt_path) && (
+                                <a href={proofUrls.get(claim.receipt_path)} target="_blank" rel="noopener noreferrer" className="text-xs font-bold text-forest underline">View receipt</a>
+                              )}
+                            </span>
+                          </span>
+                          <PendingActions groupId={group.id} settlementId={claim.id} isReceiver={claim.to_user === me} isCreator={claim.created_by === me} />
+                        </div>
+                      ))}
+                      {t.claimedCentavos > 0 && t.claimedCentavos !== t.amountCentavos && (
+                        <p className="w-full text-xs font-semibold text-terracotta-600">
+                          {t.claimedCentavos < t.amountCentavos
+                            ? `${formatPHP(t.remainingCentavos)} will still be owed after this is confirmed.`
+                            : `This is ${formatPHP(t.claimedCentavos - t.amountCentavos)} more than what is now owed. If confirmed, the extra is owed back.`}
+                        </p>
+                      )}
                     </li>
                   );
                 })}
@@ -321,7 +333,7 @@ export default async function GroupPage({
                 {orphanPending.map((s) => (
                   <li key={s.id} className="flex flex-wrap items-center gap-3 p-4">
                     <span className="min-w-0 flex-1 text-sm">
-                      <strong>{nameOf(s.from_user)}</strong> says they paid <strong>{nameOf(s.to_user)}</strong>{" "}
+                      <strong>{nameOf(s.from_user)}</strong> {s.from_user === me ? "say you" : "says they"} paid <strong>{nameOf(s.to_user)}</strong>{" "}
                       <Money centavos={s.amount_centavos} className="font-bold" />
                       <span className="mt-1.5 flex flex-wrap items-center gap-2">
                         <StatusChip status="waiting" />
@@ -338,22 +350,39 @@ export default async function GroupPage({
           )}
 
           <div>
-            <h2 className="mb-3 font-display text-lg font-extrabold text-forest">Everyone&apos;s balance</h2>
+            <h2 className="mb-1 font-display text-lg font-extrabold text-forest">Everyone&apos;s balance</h2>
+            <p className="mb-3 text-xs text-charcoal-400">Tap a name to see how it&apos;s computed.</p>
             <ul className="card divide-y divide-ivory-300">
-              {members.map((m) => {
-                const v = net[m.user_id] ?? 0;
+              {balanceIds.map((id) => {
+                const t = ledger.totals[id] ?? { paid: 0, share: 0, sent: 0, received: 0, net: 0 };
+                const v = t.net;
                 return (
-                  <li key={m.user_id} className="flex items-center gap-3 p-4">
-                    <Avatar profile={m.profile} size={36} />
-                    <span className="flex-1 text-sm font-bold">{nameOf(m.user_id)}</span>
-                    <span className="text-right text-sm">
-                      <span className="block text-[11px] text-charcoal-400">{v > 0 ? "Gets back" : v < 0 ? "Owes" : "All settled"}</span>
-                      {v !== 0 && <Money centavos={Math.abs(v)} className={`font-bold ${v > 0 ? "text-forest" : "text-terracotta-600"}`} />}
-                    </span>
+                  <li key={id}>
+                    <details className="group">
+                      <summary className="flex cursor-pointer list-none items-center gap-3 p-4">
+                        <Avatar profile={profileOf(id)} size={36} />
+                        <span className="min-w-0 flex-1 truncate text-sm font-bold">{nameOf(id)}</span>
+                        <span className="text-right text-sm">
+                          <span className="block text-[11px] text-charcoal-400">{v > 0 ? "Gets back" : v < 0 ? "Owes" : "All settled"}</span>
+                          {v !== 0 && <Money centavos={Math.abs(v)} className={`font-extrabold ${v > 0 ? "text-forest" : "text-terracotta-600"}`} />}
+                        </span>
+                        <span aria-hidden className="text-charcoal-300 transition-transform group-open:rotate-90">›</span>
+                      </summary>
+                      <dl className="space-y-1 bg-ivory-100 px-4 py-3 text-sm">
+                        <Line label="Paid for bills" value={formatPHP(t.paid)} />
+                        <Line label="Own share of bills" value={`− ${formatPHP(t.share)}`} />
+                        {t.sent > 0 && <Line label="Payments sent" value={`+ ${formatPHP(t.sent)}`} />}
+                        {t.received > 0 && <Line label="Payments received" value={`− ${formatPHP(t.received)}`} />}
+                        <div className="border-t border-ivory-300 pt-1 font-extrabold">
+                          <Line label="Balance" value={formatPHP(v)} />
+                        </div>
+                      </dl>
+                    </details>
                   </li>
                 );
               })}
             </ul>
+            {balanceIds.length > members.length && <p className="hint">A former member still has a balance. They can rejoin with the invite code to settle it.</p>}
           </div>
 
           {history.length > 0 && (
@@ -387,7 +416,7 @@ export default async function GroupPage({
             role={myRole}
             archived={archived}
             info={balanceInfo}
-            myNetCentavos={net[me] ?? 0}
+            myNetCentavos={myNet}
             myPendingClaims={pending.filter((x) => x.from_user === me || x.to_user === me).length}
             otherMembers={members.filter((m) => m.user_id !== me).map((m) => ({ id: m.user_id, name: displayName(m.profile) }))}
             csv={recordsCsv(expenses, settlements, (id) => displayName(profileOf(id)))}
@@ -437,6 +466,15 @@ export default async function GroupPage({
           </ul>
         </section>
       )}
+    </div>
+  );
+}
+
+function Line({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between gap-3">
+      <dt>{label}</dt>
+      <dd className="tabular-nums">{value}</dd>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { fetchAll } from "./fetch-all";
 import type { Category, Expense, Group, Member, Profile, Settlement } from "./types";
 
 type RawExpense = Omit<Expense, "splits" | "payments" | "status"> & {
@@ -18,24 +19,44 @@ export function normalizeExpense(r: RawExpense): Expense {
   return { ...rest, status, payments, splits: expense_splits ?? [] };
 }
 
+/** The database predates migration 0002 (no payment rows / covered_by yet). */
+const isOldSchema = (code?: string) => ["PGRST200", "PGRST205", "42703", "42P01"].includes(code ?? "");
+
 /**
- * Loads expenses with splits + payers. If the database hasn't had migration
- * 0002 applied yet, it falls back to the old shape so the app keeps working.
+ * Loads expenses with splits + payers. Only a missing migration 0002 falls back to the old shape.
+ * Any other failure is thrown: showing balances from partial data is worse than showing an error.
  */
 export async function fetchExpenses(
   sb: SupabaseClient,
   filter: { groupId?: string; groupIds?: string[] }
 ): Promise<{ expenses: Expense[]; upgraded: boolean }> {
-  const build = (cols: string) => {
-    let q = sb.from("expenses").select(cols);
-    if (filter.groupId) q = q.eq("group_id", filter.groupId);
-    if (filter.groupIds) q = q.in("group_id", filter.groupIds);
-    return q.order("expense_date", { ascending: false }).order("created_at", { ascending: false });
-  };
-  const full = await build("*, expense_splits(user_id, share_centavos, covered_by), expense_payments(user_id, amount_centavos)");
-  if (!full.error) return { expenses: ((full.data ?? []) as unknown as RawExpense[]).map(normalizeExpense), upgraded: true };
-  const legacy = await build("*, expense_splits(user_id, share_centavos)");
-  return { expenses: ((legacy.data ?? []) as unknown as RawExpense[]).map(normalizeExpense), upgraded: false };
+  const load = (cols: string) =>
+    fetchAll<RawExpense>((from, to) => {
+      let q = sb.from("expenses").select(cols, { count: "exact" });
+      if (filter.groupId) q = q.eq("group_id", filter.groupId);
+      if (filter.groupIds) q = q.in("group_id", filter.groupIds);
+      return q
+        .order("expense_date", { ascending: false })
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to);
+    });
+  const full = await load("*, expense_splits(user_id, share_centavos, covered_by), expense_payments(user_id, amount_centavos)");
+  if (!full.error) return { expenses: full.data.map(normalizeExpense), upgraded: true };
+  if (!isOldSchema(full.error.code)) throw new Error(`Couldn't load expenses: ${full.error.message}`);
+  const legacy = await load("*, expense_splits(user_id, share_centavos)");
+  if (legacy.error) throw new Error(`Couldn't load expenses: ${legacy.error.message}`);
+  return { expenses: legacy.data.map(normalizeExpense), upgraded: false };
+}
+
+export async function fetchSettlements(sb: SupabaseClient, groupId?: string): Promise<Settlement[]> {
+  const res = await fetchAll<Settlement>((from, to) => {
+    let q = sb.from("settlements").select("*", { count: "exact" });
+    if (groupId) q = q.eq("group_id", groupId);
+    return q.order("created_at", { ascending: false }).order("id").range(from, to);
+  });
+  if (res.error) throw new Error(`Couldn't load payments: ${res.error.message}`);
+  return res.data;
 }
 
 const CATEGORY_ORDER = ["food", "accommodation", "transportation", "groceries", "entertainment", "others"];
@@ -65,10 +86,11 @@ export async function getGroupBundle(sb: SupabaseClient, groupId: string) {
       .select("user_id, role, profiles(id, full_name, nickname, avatar_url)")
       .eq("group_id", groupId),
     fetchExpenses(sb, { groupId }),
-    sb.from("settlements").select("*").eq("group_id", groupId).order("created_at", { ascending: false }),
+    fetchSettlements(sb, groupId),
   ]);
 
   if (!g.data) return null;
+  if (m.error) throw new Error(`Couldn't load members: ${m.error.message}`);
 
   const members: Member[] = ((m.data ?? []) as unknown as {
     user_id: string;
@@ -85,6 +107,6 @@ export async function getGroupBundle(sb: SupabaseClient, groupId: string) {
     members,
     expenses: ex.expenses,
     upgraded: ex.upgraded,
-    settlements: (s.data ?? []) as Settlement[],
+    settlements: s,
   };
 }
