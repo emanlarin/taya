@@ -4,6 +4,7 @@ import { Avatar, Logo } from "./ui";
 import type { Profile } from "@/lib/types";
 import { NavLinks } from "./nav-links";
 import { ThemeMenu } from "./theme-controls";
+import { Icon } from "./icons";
 
 export function AppShell({
   profile,
@@ -18,7 +19,6 @@ export function AppShell({
     <div className="min-h-screen md:grid md:grid-cols-[250px_1fr]">
       {/* Desktop / tablet sidebar */}
       <aside className="sticky top-0 hidden h-screen flex-col border-r border-ivory-300 bg-ivory-50 md:flex">
-        <div className="inabel-band" />
         <div className="px-6 pt-6">
           <Link href="/dashboard" aria-label="Taya home">
             <Logo />
@@ -45,6 +45,12 @@ export function AppShell({
             <Logo />
           </Link>
           <div className="flex items-center gap-1">
+            <Link href="/notifications" aria-label={unread ? `Alerts, ${unread} unread` : "Alerts"} className="relative flex h-11 w-11 items-center justify-center rounded-full text-charcoal-500 transition active:scale-95">
+              <Icon name="bell" size={22} />
+              {unread > 0 && (
+                <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-terracotta px-1 text-[10px] font-bold text-ivory">{unread}</span>
+              )}
+            </Link>
             <ThemeMenu />
             <Link href="/settings" aria-label="Account settings" className="flex h-11 w-11 items-center justify-center">
               <Avatar profile={profile} size={34} />

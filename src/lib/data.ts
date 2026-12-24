@@ -28,7 +28,9 @@ const isOldSchema = (code?: string) => ["PGRST200", "PGRST205", "42703", "42P01"
  */
 export async function fetchExpenses(
   sb: SupabaseClient,
-  filter: { groupId?: string; groupIds?: string[] }
+  filter: { groupId?: string; groupIds?: string[] },
+  /** only the columns balances and analytics need (no notes, receipts or split details) */
+  slim = false
 ): Promise<{ expenses: Expense[]; upgraded: boolean }> {
   const load = (cols: string) =>
     fetchAll<RawExpense>((from, to) => {
@@ -41,10 +43,11 @@ export async function fetchExpenses(
         .order("id")
         .range(from, to);
     });
-  const full = await load("*, expense_splits(user_id, share_centavos, covered_by), expense_payments(user_id, amount_centavos)");
+  const base = slim ? "id, group_id, name, amount_centavos, category_id, expense_date, paid_by, created_at" : "*";
+  const full = await load(`${base}${slim ? ", status" : ""}, expense_splits(user_id, share_centavos, covered_by), expense_payments(user_id, amount_centavos)`);
   if (!full.error) return { expenses: full.data.map(normalizeExpense), upgraded: true };
   if (!isOldSchema(full.error.code)) throw new Error(`Couldn't load expenses: ${full.error.message}`);
-  const legacy = await load("*, expense_splits(user_id, share_centavos)");
+  const legacy = await load(`${base}, expense_splits(user_id, share_centavos)`);
   if (legacy.error) throw new Error(`Couldn't load expenses: ${legacy.error.message}`);
   return { expenses: legacy.data.map(normalizeExpense), upgraded: false };
 }

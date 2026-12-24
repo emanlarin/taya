@@ -104,7 +104,7 @@ export function FavoritesSection({ groups, expenses, compact = false }: { groups
   const e = expenses.filter((x) => has("expense", x.id));
   if (g.length + e.length === 0) {
     return compact ? null : (
-      <div className="banig-light rounded-xl2 border border-dashed border-forest-200 px-6 py-10 text-center">
+      <div className="surface-soft rounded-xl2 border border-dashed border-forest-200 px-6 py-10 text-center">
         <p className="font-display text-lg font-bold text-forest">No favorites yet</p>
         <p className="mx-auto mt-1 max-w-sm text-sm text-charcoal-400">Tap the star on a group or an expense to keep it here for quick access.</p>
       </div>

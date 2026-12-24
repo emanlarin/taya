@@ -2,8 +2,8 @@ import type { Config } from "tailwindcss";
 
 /**
  * Taya design tokens.
- * Palette is drawn from the islands: ivory banig mats, forest/rice-terrace green,
- * terracotta clay (palayok), and the gold of a Philippine sunrise.
+ * Forest = trust and money kept straight, gold = the ₱ coin, terracotta = what you owe,
+ * ivory = the warm page everything sits on.
  */
 const config: Config = {
   darkMode: "class",
@@ -17,6 +17,7 @@ const config: Config = {
         terracotta: { DEFAULT: "rgb(var(--terracotta-default) / <alpha-value>)", "50": "rgb(var(--terracotta-50) / <alpha-value>)", "100": "rgb(var(--terracotta-100) / <alpha-value>)", "200": "rgb(var(--terracotta-200) / <alpha-value>)", "300": "rgb(var(--terracotta-300) / <alpha-value>)", "400": "rgb(var(--terracotta-400) / <alpha-value>)", "500": "rgb(var(--terracotta-500) / <alpha-value>)", "600": "rgb(var(--terracotta-600) / <alpha-value>)", "700": "rgb(var(--terracotta-700) / <alpha-value>)" },
         gold: { DEFAULT: "rgb(var(--gold-default) / <alpha-value>)", "50": "rgb(var(--gold-50) / <alpha-value>)", "100": "rgb(var(--gold-100) / <alpha-value>)", "300": "rgb(var(--gold-300) / <alpha-value>)", "500": "rgb(var(--gold-500) / <alpha-value>)", "700": "rgb(var(--gold-700) / <alpha-value>)" },
         charcoal: { DEFAULT: "rgb(var(--charcoal-default) / <alpha-value>)", "400": "rgb(var(--charcoal-400) / <alpha-value>)", "500": "rgb(var(--charcoal-500) / <alpha-value>)", "300": "rgb(var(--charcoal-300) / <alpha-value>)", "200": "rgb(var(--charcoal-200) / <alpha-value>)" },
+        chart: { "1": "rgb(var(--chart-1) / <alpha-value>)", "2": "rgb(var(--chart-2) / <alpha-value>)" },
         white: "rgb(var(--white-default) / <alpha-value>)",
       },
       fontFamily: {

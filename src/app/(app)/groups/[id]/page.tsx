@@ -128,7 +128,7 @@ export default async function GroupPage({
         </div>
       )}
 
-      <header className="banig mb-6 rounded-xl3 p-5 text-ivory shadow-lift sm:p-7">
+      <header className="surface-brand mb-6 rounded-xl3 p-5 text-ivory shadow-lift sm:p-7">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
               <GroupPhoto groupId={group.id} name={group.name} photoUrl={group.photo_url} canEdit={isAdmin} />
@@ -163,13 +163,19 @@ export default async function GroupPage({
         </dl>
       </header>
 
+      {expenses.length > 0 && (
+        <Link href={`/analytics?group=${group.id}`} className="-mt-3 mb-3 inline-flex min-h-[44px] items-center gap-2 text-sm font-bold text-forest">
+          <Icon name="chart" size={18} /> Group analytics
+        </Link>
+      )}
+
       <nav className="mb-5 flex gap-1 rounded-full bg-ivory-200 p-1" aria-label="Group sections">
         {tabs.map((t) => (
           <Link
             key={t.id}
             href={`/groups/${group.id}?tab=${t.id}`}
             aria-current={tab === t.id ? "page" : undefined}
-            className={`flex-1 rounded-full px-3 py-2.5 text-center text-sm font-bold transition ${
+            className={`flex-1 whitespace-nowrap rounded-full px-2 py-2.5 text-center text-sm font-bold transition ${
               tab === t.id ? "bg-ivory-50 text-forest shadow-card" : "text-charcoal-400 hover:text-forest"
             }`}
           >
@@ -225,7 +231,7 @@ export default async function GroupPage({
             <div className="space-y-5">
               {[...months].map(([month, list]) => (
                 <div key={month}>
-                  <h2 className="mb-2 px-1 text-xs font-bold uppercase tracking-wider text-charcoal-400">{month}</h2>
+                  <h2 className="mb-2 px-1 text-sm font-bold text-charcoal-400">{month}</h2>
                   <ul className="card divide-y divide-ivory-300">
                     {list.map((e) => (
                       <ExpenseRow
@@ -268,7 +274,7 @@ export default async function GroupPage({
           <div>
             <h2 className="mb-3 font-display text-lg font-extrabold text-forest">Who&apos;s the taya?</h2>
             {transfers.length === 0 ? (
-              <div className="banig-light anim-pop rounded-xl2 border border-forest-200 px-6 py-10 text-center">
+              <div className="surface-soft anim-pop rounded-xl2 border border-forest-200 px-6 py-10 text-center">
                 <p className="font-display text-2xl font-extrabold text-forest"><span className="mr-1 inline-flex align-middle text-forest"><Icon name="check-circle" size={26} /></span>All settled</p>
                 <p className="mx-auto mt-1 max-w-sm text-sm text-charcoal-400">
                   {expenses.length === 0 ? "Add an expense to get started." : "Everyone is even in this group. Walang utang!"}

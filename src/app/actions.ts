@@ -37,6 +37,9 @@ export async function signUp(_: ActionState, form: FormData): Promise<ActionStat
   const sb = createClient();
   const fullName = String(form.get("full_name") ?? "").trim();
   const password = String(form.get("password") ?? "");
+  // a new account with nowhere particular to go gets the short tour; invite links go straight to the group
+  const wanted = safeNext(form.get("next"));
+  const next = wanted === "/dashboard" ? "/welcome" : wanted;
   if (!fullName) return { error: "Please enter your name." };
   if (password.length < 8) return { error: "Password must be at least 8 characters." };
 
@@ -45,14 +48,14 @@ export async function signUp(_: ActionState, form: FormData): Promise<ActionStat
     password,
     options: {
       data: { full_name: fullName },
-      emailRedirectTo: `${siteUrl()}/auth/callback?next=${encodeURIComponent(safeNext(form.get("next")))}`,
+      emailRedirectTo: `${siteUrl()}/auth/callback?next=${encodeURIComponent(next)}`,
     },
   });
   if (error) return { error: error.message };
   if (!data.session) {
     return { ok: "Check your email and click the link to verify your account." };
   }
-  redirect(safeNext(form.get("next")));
+  redirect(next);
 }
 
 export async function signOut() {

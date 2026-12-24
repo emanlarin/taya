@@ -36,7 +36,7 @@ export function InvitePanel({ groupId, code, canRotate }: { groupId: string; cod
       <h2 className="font-display text-lg font-extrabold text-forest">Invite your friends</h2>
       <p className="mt-1 text-sm text-charcoal-400">Anyone with the link or code can join, so only share it with people you know.</p>
       <div className="mt-4 rounded-2xl bg-ivory-200 p-4 text-center">
-        <p className="text-xs font-semibold uppercase tracking-widest text-charcoal-400">Invite code</p>
+        <p className="text-sm font-semibold text-charcoal-400">Invite code</p>
         <p className="mt-1 font-display text-3xl font-extrabold tracking-[0.2em] text-forest">{code}</p>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">

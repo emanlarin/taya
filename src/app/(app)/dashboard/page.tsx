@@ -10,6 +10,7 @@ import { displayName, type Category, type Expense, type Group, type Profile } fr
 import { fetchExpenses, fetchSettlements, getCategories, getFavoriteKeys } from "@/lib/data";
 import { FavoriteButton, FavoritesSection } from "@/components/favorites";
 import { Icon } from "@/components/icons";
+import { Art, HatiCoin } from "@/components/brand";
 
 export const metadata = { title: "Home" };
 export const dynamic = "force-dynamic";
@@ -87,17 +88,43 @@ export default async function Dashboard() {
         </div>
       </div>
 
+      {allGroups.length === 0 && (
+        <section className="surface-brand rounded-xl3 p-6 text-ivory">
+          <Art name="group" className="mx-auto w-48 text-gold-300" />
+          <h2 className="mt-3 font-display text-2xl font-extrabold">Start your first group</h2>
+          <p className="mt-1 text-sm text-ivory/80">Create one and invite friends, or join theirs with a code.</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link href="/groups/new" className="btn bg-gold text-charcoal hover:bg-gold-300">Create a group</Link>
+            <Link href="/groups" className="btn border border-ivory/30 text-ivory">Join with a code</Link>
+            <Link href="/welcome" className="btn text-ivory underline">See how it works</Link>
+          </div>
+        </section>
+      )}
+
+      {allGroups.length > 0 && (
+        <>
       {/* Totals */}
       <section className="grid grid-cols-2 gap-3 sm:gap-4" aria-label="Debt summary">
-        <div className="banig rounded-xl2 p-5 text-ivory shadow-lift">
-          <p className="text-xs font-semibold uppercase tracking-wider text-gold-300">Owed to you</p>
+        <div className="surface-brand rounded-xl2 p-5 text-ivory shadow-lift">
+          <p className="text-sm font-semibold text-ivory/80">Owed to you</p>
           <p className="mt-2 font-display text-2xl font-extrabold sm:text-4xl"><Money centavos={owedToMe} /></p>
         </div>
         <div className="card p-5">
-          <p className="text-xs font-semibold uppercase tracking-wider text-terracotta-500">You owe</p>
+          <p className="text-sm font-semibold text-charcoal-500">You owe</p>
           <p className="mt-2 font-display text-2xl font-extrabold text-terracotta-600 sm:text-4xl"><Money centavos={iOwe} /></p>
         </div>
       </section>
+
+      {expenses.length > 0 && (
+        <Link href="/analytics" className="card flex min-h-[44px] items-center gap-3 p-4 transition hover:shadow-lift">
+          <HatiCoin parts={4} size={44} className="shrink-0" />
+          <span className="min-w-0 flex-1">
+            <span className="block font-bold">See where the money went</span>
+            <span className="block text-xs text-charcoal-400">Your share, trends, categories and payments</span>
+          </span>
+          <span aria-hidden className="text-charcoal-300">›</span>
+        </Link>
+      )}
 
       {unpaidMine.length > 0 && (
         <div className="anim-pop rounded-xl2 border border-terracotta-200 bg-terracotta-50 p-4 text-sm">
@@ -145,7 +172,7 @@ export default async function Dashboard() {
                   <Link href={`/groups/${g.id}`} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-4 p-4">
                     <GroupAvatar name={g.name} photoUrl={g.photo_url} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-bold">{g.name}</span>
+                      <span className="line-clamp-2 break-words font-bold">{g.name}</span>
                       <span className="block text-xs text-charcoal-400">{c?.label ?? "Group"}</span>
                     </span>
                     <span className="text-right text-sm">
@@ -206,6 +233,8 @@ export default async function Dashboard() {
           )}
         </section>
       </div>
+        </>
+      )}
     </div>
   );
 }

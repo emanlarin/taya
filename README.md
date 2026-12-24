@@ -56,3 +56,8 @@ src/components/                     design-system components, app shell, expense
 ```
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for decisions, user journeys and the design system.
+
+## Screens added for the brand update
+- `/welcome`: skippable four-screen tour (new accounts land there; also linked from the landing and login pages). No database change.
+- `/analytics`: spending, shares, trends, categories, groups, contributions, balances and settlement history. Calculations are in `src/lib/analytics.ts`; balances come from the same ledger as the dashboard. All queries run as the signed-in user, so RLS applies. No database change.
+- Brand: coin graphics in `src/components/brand.tsx`, colours in `src/app/globals.css` (`--chart-1` / `--chart-2` are the chart series).

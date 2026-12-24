@@ -324,7 +324,7 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
       <PayerCard d={d} set={set} members={members} me={me} nameOf={nameOf} split={split} />
 
       {/* Live preview: the same breakdown the expense page will show */}
-      <div className="banig-light rounded-xl2 border border-forest-200 p-4 sm:p-5" aria-live="polite">
+      <div className="surface-soft rounded-xl2 border border-forest-200 p-4 sm:p-5" aria-live="polite">
         <h2 className="mb-3 font-display text-lg font-extrabold text-forest">Preview</h2>
         {preview.ok ? (
           <>
@@ -346,7 +346,7 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
               </p>
             ) : afterPlan.length > 0 ? (
               <div className="mt-3 rounded-2xl bg-ivory-50 p-3">
-                <p className="text-xs font-bold uppercase tracking-wider text-charcoal-400">Who pays whom for this bill</p>
+                <p className="text-sm font-bold text-charcoal-400">Who pays whom for this bill</p>
                 <ul className="mt-1 space-y-1 text-sm">
                   {afterPlan.map((t) => (
                     <li key={`${t.from}-${t.to}`} className="flex justify-between gap-3">

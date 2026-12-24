@@ -1,7 +1,10 @@
+import { Coin } from "@/components/brand";
+
 /** Instant skeleton inside the app shell (the nav stays put), so navigation never feels frozen. */
 export default function Loading() {
   return (
     <div className="space-y-6" aria-busy="true" aria-label="Loading">
+      <Coin size={36} className="anim-flip mx-auto !animate-[flip_1.4s_ease-in-out_infinite]" />
       <div className="space-y-2">
         <div className="skeleton h-4 w-24" />
         <div className="skeleton h-9 w-64" />
