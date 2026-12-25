@@ -6,7 +6,7 @@ import { isExpenseForm, Spinner, useQuickAdd } from "@/components/quick-add";
 
 const items = [
   { href: "/dashboard", label: "Home", icon: "M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" },
-  { href: "/groups", label: "Groups", icon: "M16 11a4 4 0 1 0-8 0 4 4 0 0 0 8 0zM4 21a8 8 0 0 1 16 0" },
+  { href: "/groups", label: "Groups", icon: "M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM7 20v-1a5 5 0 0 1 10 0v1M4.5 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM19.5 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM2 18v-.5A3.5 3.5 0 0 1 5.5 14M22 18v-.5a3.5 3.5 0 0 0-3.5-3.5" },
   { href: "/analytics", label: "Analytics", icon: "M4 20V10M10 20V4M16 20v-7M2 20h20" },
   { href: "/notifications", label: "Alerts", icon: "M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8zM13.7 21a2 2 0 0 1-3.4 0" },
   { href: "/settings", label: "Me", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" },

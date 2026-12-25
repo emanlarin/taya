@@ -74,15 +74,3 @@ export async function syncPush() {
   const sub = await current();
   if (sub) await register(sub);
 }
-
-/** A sample drawn by this device, so people can see what Taya's notifications look like. */
-export async function previewPush() {
-  const reg = await navigator.serviceWorker.ready;
-  await reg.showNotification("May bagong ambagan sa Barkada Trip!", {
-    body: "Halimbawa lang: Ana added “Dinner” (₱1,200.00). Share mo: ₱300.00.",
-    icon: "/icons/icon-192.png",
-    badge: "/icons/badge-96.png",
-    tag: "taya-preview",
-    data: { url: "/notifications" },
-  });
-}

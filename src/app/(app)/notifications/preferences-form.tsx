@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { saveNotificationPrefs } from "@/app/actions";
 import { useUi } from "@/components/feedback";
+import { PushDeviceRow } from "@/components/push-card";
 import type { NotificationPrefs } from "@/lib/types";
 
 const OPTIONS: { key: keyof NotificationPrefs; label: string; help: string }[] = [
@@ -36,6 +37,7 @@ export function PreferencesForm({ initial }: { initial: NotificationPrefs | null
   return (
     <details className="card mt-6 px-4">
       <summary className="flex min-h-[52px] cursor-pointer items-center font-bold text-forest">Notification settings</summary>
+      <PushDeviceRow />
       {!prefs ? (
         <p className="pb-4 text-sm text-charcoal-400">Settings need a one-time database update. Ask the app owner to run migration 0008.</p>
       ) : (

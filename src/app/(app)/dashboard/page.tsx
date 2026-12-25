@@ -11,7 +11,7 @@ import { fetchExpenses, fetchSettlements, getCategories, getFavoriteKeys } from 
 import { FavoritesSection, GroupCards } from "@/components/favorites";
 import { PendingExpense } from "@/components/quick-add";
 import { Icon } from "@/components/icons";
-import { Art, HatiCoin } from "@/components/brand";
+import { Art } from "@/components/brand";
 
 export const metadata = { title: "Home" };
 export const dynamic = "force-dynamic";
@@ -116,17 +116,6 @@ export default async function Dashboard() {
           <p className="mt-2 font-display text-2xl font-extrabold text-terracotta-600 sm:text-4xl"><Money centavos={iOwe} /></p>
         </div>
       </section>
-
-      {expenses.length > 0 && (
-        <Link href="/analytics" className="card flex min-h-[44px] items-center gap-3 p-4 transition hover:shadow-lift">
-          <HatiCoin parts={4} size={44} className="shrink-0" />
-          <span className="min-w-0 flex-1">
-            <span className="block font-bold">See where the money went</span>
-            <span className="block text-xs text-charcoal-400">Your share, trends, categories and payments</span>
-          </span>
-          <span aria-hidden className="text-charcoal-300">›</span>
-        </Link>
-      )}
 
       {unpaidMine.length > 0 && (
         <div className="anim-pop rounded-xl2 border border-terracotta-200 bg-terracotta-50 p-4 text-sm">
