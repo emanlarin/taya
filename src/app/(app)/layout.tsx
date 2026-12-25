@@ -6,6 +6,7 @@ import { getAuthUser } from "@/lib/supabase/user";
 import type { Profile } from "@/lib/types";
 import { FavoritesProvider } from "@/components/favorites";
 import { getFavoriteKeys } from "@/lib/data";
+import { QuickAddProvider } from "@/components/quick-add";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const sb = createClient();
@@ -21,9 +22,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <UiProvider>
       <FavoritesProvider initial={favKeys}>
-        <AppShell profile={(profile as Profile) ?? null} unread={count ?? 0}>
-          {children}
-        </AppShell>
+        <QuickAddProvider>
+          <AppShell profile={(profile as Profile) ?? null} unread={count ?? 0}>
+            {children}
+          </AppShell>
+        </QuickAddProvider>
       </FavoritesProvider>
     </UiProvider>
   );

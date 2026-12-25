@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { draftToSplit, toStoredSplit, type ExpenseDraft, type StoredSplit } from "@/lib/expense-draft";
-import { fetchExpenses, fetchSettlements } from "@/lib/data";
+import { fetchExpenses, fetchSettlements, getCategories } from "@/lib/data";
+import { getAuthUser } from "@/lib/supabase/user";
+import type { Member, NotificationPrefs, Profile, QuickAddData } from "@/lib/types";
 import { buildLedger } from "@/lib/ledger";
 import { formatPHP, SplitError, toCentavos, MoneyError } from "@/lib/engine";
 import { IMAGE_TYPES, MAX_PROOF_BYTES, MAX_QR_BYTES, PROVIDERS, sniffImage } from "@/lib/payment-providers";
@@ -263,7 +265,13 @@ export async function saveExpense(
 ): Promise<ActionState & { id?: string }> {
   const sb = createClient();
   try {
-    if (!draft.name.trim()) return { error: "Enter an expense name." };
+    // the description is optional: fall back to the category, then a plain word
+    let name = draft.name.trim().slice(0, 120);
+    if (!name && draft.categoryId) {
+      const { data: cat } = await sb.from("categories").select("label").eq("id", draft.categoryId).maybeSingle();
+      name = cat?.label ?? "";
+    }
+    name ||= "Expense";
     // When editing, read what is saved from the database (never from the browser).
     let stored: StoredSplit | undefined;
     if (expenseId) {
@@ -280,7 +288,7 @@ export async function saveExpense(
     const { data, error } = await sb.rpc("save_expense_v2", {
       p_expense_id: expenseId,
       p_group: groupId,
-      p_name: draft.name.trim(),
+      p_name: name,
       p_amount: totalCentavos,
       p_category: draft.categoryId,
       p_date: draft.date,
@@ -451,6 +459,54 @@ export async function sendReminder(groupId: string, toUser: string, amountCentav
 }
 
 // ---------------------------------------------------------------- notifications
+/** What the quick-add sheet needs: the groups you can add to, with their members. RLS limits both. */
+export async function getQuickAddData(): Promise<QuickAddData | { error: string }> {
+  const sb = createClient();
+  const user = await getAuthUser();
+  if (!user) return { error: "Please sign in again." };
+  const [g, m, categories] = await Promise.all([
+    sb.from("groups").select("id, name").is("archived_at", null).order("created_at", { ascending: false }),
+    sb.from("group_members").select("group_id, user_id, role, profiles(id, full_name, nickname, avatar_url)"),
+    getCategories(sb),
+  ]);
+  if (g.error || m.error) return { error: "Couldn't load your groups. Check your connection and try again." };
+  const rows = (m.data ?? []) as unknown as (Omit<Member, "profile"> & { group_id: string; profiles: Profile | Profile[] })[];
+  return {
+    me: user.id,
+    categories,
+    groups: ((g.data ?? []) as { id: string; name: string }[]).map((group) => ({
+      ...group,
+      members: rows
+        .filter((r) => r.group_id === group.id)
+        .map((r) => ({ user_id: r.user_id, role: r.role, profile: (Array.isArray(r.profiles) ? r.profiles[0] : r.profiles) })),
+    })),
+  };
+}
+
+export async function markNotificationRead(id: string) {
+  const sb = createClient();
+  await sb.from("notifications").update({ read_at: new Date().toISOString() }).eq("id", id).is("read_at", null);
+  revalidatePath("/", "layout");
+}
+
+export async function saveNotificationPrefs(prefs: NotificationPrefs): Promise<ActionState> {
+  const sb = createClient();
+  const user = await getAuthUser();
+  if (!user) return { error: "Please sign in again." };
+  // only the known switches are written, and only on your own row (RLS enforces it too)
+  const row = {
+    user_id: user.id,
+    expense_added: !!prefs.expense_added,
+    expense_changes: !!prefs.expense_changes,
+    settlements: !!prefs.settlements,
+    reminders: !!prefs.reminders,
+    only_involved: !!prefs.only_involved,
+    updated_at: new Date().toISOString(),
+  };
+  const { error } = await sb.from("notification_preferences").upsert(row, { onConflict: "user_id" });
+  return error ? { error: "Couldn't save your notification settings." } : { ok: "Saved." };
+}
+
 export async function markAllNotificationsRead() {
   const sb = createClient();
   await sb.from("notifications").update({ read_at: new Date().toISOString() }).is("read_at", null);

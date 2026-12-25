@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { setFavorite } from "@/app/actions";
 import { useUi } from "@/components/feedback";
 import { Money, GroupAvatar } from "@/components/ui";
-import { CategoryBadge } from "@/components/icons";
+import { CategoryBadge, Icon } from "@/components/icons";
+import { Art } from "@/components/brand";
 
 export type FavKind = "group" | "expense";
 const key = (k: FavKind, id: string) => `${k}:${id}`;
@@ -69,11 +70,14 @@ export function useFavorites(): Ctx {
 export function FavoriteButton({ kind, id, label, className = "" }: { kind: FavKind; id: string; label: string; className?: string }) {
   const { has, toggle } = useFavorites();
   const on = has(kind, id);
+  const group = kind === "group";
+  const action = group ? (on ? `Unpin ${label}` : `Pin ${label}`) : on ? `Remove ${label} from favorites` : `Add ${label} to favorites`;
   return (
     <button
       type="button"
       aria-pressed={on}
-      aria-label={on ? `Remove ${label} from favorites` : `Add ${label} to favorites`}
+      aria-label={action}
+      title={group ? (on ? "Unpin" : "Pin") : undefined}
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -81,15 +85,21 @@ export function FavoriteButton({ kind, id, label, className = "" }: { kind: FavK
       }}
       className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition active:scale-90 hover:bg-gold-50 ${className}`}
     >
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden className={`transition-transform duration-300 ${on ? "scale-110" : "scale-100"}`}>
-        <path
-          d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"
-          fill={on ? "rgb(var(--gold-500))" : "none"}
-          stroke={on ? "rgb(var(--gold-500))" : "rgb(var(--charcoal-300))"}
-          strokeWidth="1.8"
-          strokeLinejoin="round"
-        />
-      </svg>
+      {group ? (
+        <span className={`flex h-8 w-8 items-center justify-center rounded-full transition ${on ? "bg-gold text-[#26231f]" : "opacity-50"}`}>
+          <Icon name="pin" size={18} className={`transition-transform duration-300 ${on ? "rotate-0" : "rotate-45"}`} />
+        </span>
+      ) : (
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden className={`transition-transform duration-300 ${on ? "scale-110" : "scale-100"}`}>
+          <path
+            d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"
+            fill={on ? "rgb(var(--gold-500))" : "none"}
+            stroke={on ? "rgb(var(--gold-500))" : "rgb(var(--charcoal-300))"}
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+          />
+        </svg>
+      )}
     </button>
   );
 }
@@ -105,8 +115,9 @@ export function FavoritesSection({ groups, expenses, compact = false }: { groups
   if (g.length + e.length === 0) {
     return compact ? null : (
       <div className="surface-soft rounded-xl2 border border-dashed border-forest-200 px-6 py-10 text-center">
-        <p className="font-display text-lg font-bold text-forest">No favorites yet</p>
-        <p className="mx-auto mt-1 max-w-sm text-sm text-charcoal-400">Tap the star on a group or an expense to keep it here for quick access.</p>
+        <Art name="group" className="mx-auto mb-3 w-32 text-forest" />
+        <p className="font-display text-lg font-bold text-forest">Wala ka pang naka-pin</p>
+        <p className="mx-auto mt-1 max-w-sm text-sm text-charcoal-400">Pin a group or star an expense to keep it close.</p>
       </div>
     );
   }
@@ -146,5 +157,62 @@ export function FavoritesSection({ groups, expenses, compact = false }: { groups
         </ul>
       )}
     </div>
+  );
+}
+
+export interface GroupCard {
+  id: string;
+  name: string;
+  photoUrl?: string | null;
+  sub: string;
+  /** my balance in the group: positive = owed to me. Leave out to hide it. */
+  net?: number;
+}
+
+/**
+ * Group cards that move between "Pinned" and the rest the moment the pin is tapped.
+ * show="pinned" | "others" splits them (Home); "all" lists everything with pinned first.
+ */
+export function GroupCards({ groups, show, heading }: { groups: GroupCard[]; show: "pinned" | "others" | "all"; heading?: boolean }) {
+  const { has } = useFavorites();
+  const pinned = groups.filter((g) => has("group", g.id));
+  const others = groups.filter((g) => !has("group", g.id));
+  const list = show === "pinned" ? pinned : show === "others" ? others : [...pinned, ...others];
+  if (list.length === 0) return null;
+  return (
+    <section>
+      {heading && (
+        <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-extrabold text-forest">
+          {show === "pinned" && <Icon name="pin" size={20} className="text-gold" />}
+          {show === "pinned" ? "Pinned groups" : pinned.length ? "Other groups" : "Active groups"}
+        </h2>
+      )}
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {list.map((g) => (
+          <li key={g.id} className={`card anim-pop flex min-w-0 items-center pr-1 transition hover:shadow-lift ${has("group", g.id) ? "!border-gold-300" : ""}`}>
+            <Link href={`/groups/${g.id}`} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 p-4">
+              <GroupAvatar name={g.name} photoUrl={g.photoUrl} />
+              <span className="min-w-0 flex-1">
+                <span className="line-clamp-2 break-words font-bold">{g.name}</span>
+                <span className="block truncate text-xs text-charcoal-400">{g.sub}</span>
+              </span>
+              {g.net !== undefined && (
+                <span className="text-right text-sm">
+                  {g.net === 0 ? (
+                    <span className="text-charcoal-400">All settled</span>
+                  ) : (
+                    <>
+                      <span className="block text-[11px] text-charcoal-400">{g.net > 0 ? "Owed to you" : "You owe"}</span>
+                      <Money centavos={Math.abs(g.net)} className={`font-bold ${g.net > 0 ? "text-forest" : "text-terracotta-600"}`} />
+                    </>
+                  )}
+                </span>
+              )}
+            </Link>
+            <FavoriteButton kind="group" id={g.id} label={g.name} />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

@@ -9,7 +9,10 @@ import { formatPHP, nightsBetween, planSettlements, toCentavos, SplitError } fro
 import { Alert, Avatar, Money } from "@/components/ui";
 import { displayName, type Category, type Member } from "@/lib/types";
 import { ExpenseBreakdown } from "@/components/expense-views";
-import { CategoryIcon } from "@/components/icons";
+import { CategoryIcon, Icon } from "@/components/icons";
+import { ItemsEditor, PerPerson } from "@/components/split-inputs";
+import { ReceiptScanner } from "@/components/receipt-scanner";
+import { applyScan } from "@/lib/quick-add";
 
 const METHODS: { id: DraftMethod; label: string; help: string }[] = [
   { id: "equal", label: "Equal", help: "Split evenly among everyone included." },
@@ -45,6 +48,7 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
     )
   );
   const [file, setFile] = useState<File | null>(null);
+  const [scanning, setScanning] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -120,11 +124,9 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
   }
 
   const saved = useRef(false); // blocks a second submit while the page is navigating away
-  const canSave = preview.ok && d.name.trim().length > 0 && !pending;
+  const canSave = preview.ok && !pending;
   /** why the button is disabled, or what is about to be saved */
-  const status = !d.name.trim()
-    ? "Enter a name for the expense."
-    : preview.ok
+  const status = preview.ok
     ? `${formatPHP(preview.totalCentavos)} · ${Object.keys(preview.splits).length} ${Object.keys(preview.splits).length === 1 ? "person" : "people"}`
     : d.amount.trim()
     ? preview.error
@@ -140,9 +142,23 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
     >
       {/* Basics */}
       <div className="card space-y-4 p-5">
+        {scanning ? (
+          <ReceiptScanner
+            onFile={setFile}
+            onUse={(r) => {
+              setD((p) => applyScan(p, r));
+              setScanning(false);
+            }}
+            onCancel={() => setScanning(false)}
+          />
+        ) : (
+          <button type="button" className="btn btn-outline w-full" onClick={() => setScanning(true)}>
+            <Icon name="camera" size={18} /> Scan a receipt <span className="font-medium text-charcoal-400">(optional)</span>
+          </button>
+        )}
         <div>
-          <label htmlFor="name" className="label">What's the expense?</label>
-          <input id="name" className="field" value={d.name} maxLength={120} required placeholder="e.g. Dinner at Jollibee" onChange={(e) => set("name", e.target.value)} />
+          <label htmlFor="name" className="label">What's the expense? <span className="font-medium text-charcoal-400">(optional)</span></label>
+          <input id="name" className="field" value={d.name} maxLength={120} placeholder="e.g. Dinner at Jollibee" onChange={(e) => set("name", e.target.value)} />
         </div>
         <div>
           <label htmlFor="amount" className="label">Amount (₱)</label>
@@ -228,47 +244,7 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
         )}
 
         {d.method === "itemized" && (
-          <div className="space-y-3">
-            {d.items.map((it, idx) => (
-              <div key={idx} className="rounded-2xl border border-ivory-300 bg-white p-3">
-                <div className="flex gap-2">
-                  <input aria-label={`Item ${idx + 1} name`} className="field" placeholder="Item (e.g. Chickenjoy)" value={it.name} onChange={(e) => set("items", d.items.map((x, i) => (i === idx ? { ...x, name: e.target.value } : x)))} />
-                  <input aria-label={`Item ${idx + 1} amount`} inputMode="decimal" className="field !w-28 shrink-0" placeholder="₱0.00" value={it.amount} onChange={(e) => set("items", d.items.map((x, i) => (i === idx ? { ...x, amount: e.target.value } : x)))} />
-                </div>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {members.map((m) => {
-                    const on = it.assignedTo.includes(m.user_id);
-                    return (
-                      <button
-                        type="button"
-                        key={m.user_id}
-                        aria-pressed={on}
-                        className={`chip text-xs ${on ? "chip-on" : "chip-off"}`}
-                        onClick={() =>
-                          set("items", d.items.map((x, i) => i === idx ? { ...x, assignedTo: on ? x.assignedTo.filter((u) => u !== m.user_id) : [...x.assignedTo, m.user_id] } : x))
-                        }
-                      >
-                        {nameOf(m.user_id)}
-                      </button>
-                    );
-                  })}
-                  {d.items.length > 1 && (
-                    <button type="button" className="ml-auto text-xs font-bold text-terracotta-600" onClick={() => set("items", d.items.filter((_, i) => i !== idx))}>
-                      Remove
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-            <button type="button" className="btn btn-outline w-full" onClick={() => set("items", [...d.items, { name: "", amount: "", assignedTo: [] }])}>
-              + Add item
-            </button>
-            <div>
-              <label htmlFor="extra" className="label">Tax / service charge / tip (₱, optional)</label>
-              <input id="extra" inputMode="decimal" className="field" placeholder="Leave blank = total minus items" value={d.extra} onChange={(e) => set("extra", e.target.value)} />
-              <p className="hint">Split in proportion to what each person ordered.</p>
-            </div>
-          </div>
+          <ItemsEditor items={d.items} extra={d.extra} members={members} nameOf={nameOf} onItems={(v) => set("items", v)} onExtra={(v) => set("extra", v)} />
         )}
 
         {d.method === "accommodation" && (
@@ -372,6 +348,12 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
         <div>
           <label htmlFor="receipt" className="label">Receipt (optional)</label>
           <input id="receipt" type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="block w-full text-sm file:mr-3 file:rounded-full file:border-0 file:bg-forest-50 file:px-4 file:py-2.5 file:font-semibold file:text-forest" />
+          {file && (
+            <p className="hint">
+              Attached: {file.name}{" "}
+              <button type="button" className="min-h-[44px] font-bold text-terracotta-600" onClick={() => setFile(null)}>Remove</button>
+            </p>
+          )}
           {existingReceipt && !file && <p className="hint">A receipt is already attached. Pick a new one to replace it.</p>}
         </div>
       </div>
@@ -379,55 +361,12 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
       {serverError && <Alert tone="error">{serverError}</Alert>}
 
       <div className="capiz pb-safe fixed inset-x-0 bottom-[68px] z-30 border-t px-4 py-3 md:static md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
-        <p className={`mb-2 text-xs font-semibold ${preview.ok && d.name.trim() ? "text-forest" : "text-terracotta-600"}`}>{status}</p>
+        <p className={`mb-2 text-xs font-semibold ${preview.ok ? "text-forest" : "text-terracotta-600"}`}>{status}</p>
         <button type="submit" disabled={!canSave} className="btn btn-primary w-full md:w-auto">
           {pending ? "Saving…" : expenseId ? "Save changes" : "Save expense"}
         </button>
       </div>
     </form>
-  );
-}
-
-function PerPerson({
-  ids,
-  nameOf,
-  values,
-  onChange,
-  prefix,
-  suffix,
-  placeholder,
-  inputMode,
-}: {
-  ids: string[];
-  nameOf: (id: string) => string;
-  values: Record<string, string>;
-  onChange: (v: Record<string, string>) => void;
-  prefix?: string;
-  suffix?: string;
-  placeholder?: string;
-  inputMode?: "decimal" | "numeric";
-}) {
-  if (ids.length === 0) return <p className="text-sm text-charcoal-400">Pick who's included first.</p>;
-  return (
-    <ul className="space-y-2">
-      {ids.map((id) => (
-        <li key={id} className="flex items-center gap-3">
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold">{nameOf(id)}</span>
-          <div className="relative w-40 shrink-0">
-            {prefix && <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-charcoal-400" aria-hidden>{prefix}</span>}
-            <input
-              aria-label={`Share for ${nameOf(id)}`}
-              inputMode={inputMode}
-              className={`field ${prefix ? "pl-8" : ""} ${suffix ? "pr-16" : ""}`}
-              placeholder={placeholder}
-              value={values[id] ?? ""}
-              onChange={(e) => onChange({ ...values, [id]: e.target.value })}
-            />
-            {suffix && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-charcoal-400" aria-hidden>{suffix}</span>}
-          </div>
-        </li>
-      ))}
-    </ul>
   );
 }
 

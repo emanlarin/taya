@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getAuthUser } from "@/lib/supabase/user";
 import { EmptyState, GroupAvatar, PageHeader } from "@/components/ui";
 import { JoinForm } from "@/components/join-form";
-import { FavoriteButton } from "@/components/favorites";
+import { GroupCards } from "@/components/favorites";
 import { ArchivedGroups } from "./archived-groups";
 import type { Group } from "@/lib/types";
 
@@ -37,25 +37,20 @@ export default async function GroupsPage({ searchParams }: { searchParams: { pic
         action={<Link href="/groups/new" className="btn btn-primary">+ New group</Link>}
       />
       {groups.length === 0 ? (
-        <EmptyState title="No groups yet" body="Create one, or join with an invite code from a friend." />
-      ) : (
+        <EmptyState art="group" title="Walang ambagan dito... yet!" body="Create a group, or join one with an invite code from a friend." action={<Link href="/groups/new" className="btn btn-primary">Create a group</Link>} />
+      ) : picking ? (
         <ul className="grid gap-3 sm:grid-cols-2">
           {groups.map((g) => (
-            <li key={g.id} className="card flex min-w-0 items-center pr-1 transition hover:shadow-lift">
-              <Link
-                href={picking ? `/groups/${g.id}/expenses/new` : `/groups/${g.id}`}
-                className="flex min-h-[44px] min-w-0 flex-1 items-center gap-4 p-4"
-              >
+            <li key={g.id} className="card flex min-w-0 items-center transition hover:shadow-lift">
+              <Link href={`/groups/${g.id}/expenses/new`} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-4 p-4">
                 <GroupAvatar name={g.name} photoUrl={g.photo_url} />
-                <span className="min-w-0">
-                  <span className="block truncate font-bold">{g.name}</span>
-                  {g.description && <span className="block truncate text-xs text-charcoal-400">{g.description}</span>}
-                </span>
+                <span className="block truncate font-bold">{g.name}</span>
               </Link>
-              {!picking && <FavoriteButton kind="group" id={g.id} label={g.name} />}
             </li>
           ))}
         </ul>
+      ) : (
+        <GroupCards show="all" groups={groups.map((g) => ({ id: g.id, name: g.name, photoUrl: g.photo_url, sub: g.description ?? "" }))} />
       )}
       {!picking && <ArchivedGroups items={archivedItems} />}
       <section className="card mt-8 p-5">

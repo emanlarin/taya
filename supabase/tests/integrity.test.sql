@@ -135,3 +135,52 @@ select delete_group(:'gid', 'G', true);
 select t_ok((select count(*) = 0 from groups where id = :'gid'), 'group delete still works');
 \o
 \echo All database tests passed.
+
+-- ---------------------------------------------------------------- 0008 notifications
+reset role;
+delete from notifications;
+set role authenticated;
+select set_config('test.uid', :'a', false);
+select create_group('Barkada Trip', null, null) as ng \gset
+select invite_code as ncode from groups where id = :'ng' \gset
+select set_config('test.uid', :'b', false);
+select join_group_by_code(:'ncode');
+select set_config('test.uid', :'c', false);
+select join_group_by_code(:'ncode');
+insert into notification_preferences (user_id, only_involved) values (:'c', true);
+select t_fails(format($q$insert into notification_preferences (user_id) values (%L)$q$, :'b'), 'row-level security', 'cannot set someone else''s preferences');
+select set_config('test.uid', :'a', false);
+select save_expense_v2(null, :'ng', 'Dinner', 100000, null, current_date, 'paid', 'equal', '{}', null, null,
+  format('[{"user_id":"%s","share_centavos":50000},{"user_id":"%s","share_centavos":50000}]', :'a', :'b')::jsonb,
+  format('[{"user_id":"%s","amount_centavos":100000}]', :'a')::jsonb) as dinner \gset
+reset role;
+select t_ok((select title = 'May bagong ambagan sa Barkada Trip!' and body like '%added “Dinner” (₱1,000.00). Share mo: ₱500.00.%'
+             from notifications where user_id = :'b' and type::text = 'expense_added'), 'new expense: group, amount and share in the message');
+select t_ok((select count(*) = 0 from notifications where user_id = :'c'), 'only-involved preference skips expenses you are not in');
+select t_ok((select count(*) = 0 from notifications where user_id = :'a'), 'the person who acted is not notified');
+set role authenticated;
+select save_expense_v2(:'dinner', :'ng', 'Dinner', 100000, null, current_date, 'paid', 'equal', '{}', null, null,
+  format('[{"user_id":"%s","share_centavos":50000},{"user_id":"%s","share_centavos":50000}]', :'a', :'b')::jsonb,
+  format('[{"user_id":"%s","amount_centavos":100000}]', :'a')::jsonb);
+select save_expense_v2(:'dinner', :'ng', 'Dinner out', 100000, null, current_date, 'paid', 'equal', '{}', null, null,
+  format('[{"user_id":"%s","share_centavos":50000},{"user_id":"%s","share_centavos":50000}]', :'a', :'b')::jsonb,
+  format('[{"user_id":"%s","amount_centavos":100000}]', :'a')::jsonb);
+reset role;
+select t_ok((select count(*) = 1 and bool_and(body like '%Dinner out%') from notifications where user_id = :'b' and type::text = 'expense_updated'),
+            'repeated edits collapse into one notification');
+set role authenticated;
+select set_config('test.uid', :'b', false);
+insert into settlements (group_id, from_user, to_user, amount_centavos, created_by) values (:'ng', :'b', :'a', 50000, :'b');
+select set_config('test.uid', :'a', false);
+update settlements set status = 'confirmed' where group_id = :'ng';
+delete from expenses where id = :'dinner';
+reset role;
+select t_ok((select title like 'Na-settle na raw ni %' and body like '₱500.00 sa Barkada Trip%' from notifications where user_id = :'a' and type::text = 'payment_marked'), 'payment marked wording');
+select t_ok((select title like 'Ayos! Na-confirm ni %' from notifications where user_id = :'b' and type::text = 'payment_confirmed'), 'payment confirmed wording');
+select t_ok((select body like '%deleted “Dinner out” (₱1,000.00). Share mo dati: ₱500.00.' from notifications where user_id = :'b' and type::text = 'expense_deleted'), 'deleting an expense notifies the group');
+select t_ok((select count(*) = 0 from notifications where user_id = :'c' and type::text = 'expense_deleted'), 'delete alert also respects only-involved');
+set role authenticated;
+select set_config('test.uid', :'d', false);
+select t_ok((select count(*) = 0 from notifications), 'outsider sees no notifications');
+select t_ok((select count(*) = 0 from notification_preferences), 'outsider sees no preferences');
+reset role;

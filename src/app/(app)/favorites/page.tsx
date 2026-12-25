@@ -20,7 +20,7 @@ export default async function FavoritesPage() {
   const cat = (id: number | null) => cats.find((c) => c.id === id);
   return (
     <div>
-      <PageHeader title="Favorites" subtitle="Your starred groups and expenses." />
+      <PageHeader title="Favorites" subtitle="Pinned groups and starred expenses." />
       <FavoritesSection
         groups={groups.map((g) => ({ id: g.id, name: g.name, photoUrl: g.photo_url, sub: cat(g.category_id)?.label ?? "Group" }))}
         expenses={expenses

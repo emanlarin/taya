@@ -36,6 +36,14 @@ const PATHS: Record<string, ReactNode> = {
     </>
   ),
   // general
+  camera: (
+    <>
+      <path d="M4 8h3l1.5-2.5h7L17 8h3v11H4z" />
+      <circle cx="12" cy="13" r="3.5" />
+    </>
+  ),
+  pin: <path d="M9 3h6l-1 6 3.5 3.5h-11L10 9zM12 12.500V21" />,
+  plus: <path d="M12 5v14M5 12h14" />,
   chart: <path d="M4 20V10M10 20V4M16 20v-7M2 20h20" />,
   receipt: <path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" />,
   bell: <path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0" />,

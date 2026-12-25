@@ -23,6 +23,7 @@ npm run dev                     # http://localhost:3000
    Then run `supabase/migrations/0005_group_photos.sql` (group photos). Run it before deploying code that uses it.
    Then run `supabase/migrations/0006_group_management.sql` (archive / restore / delete / leave rules and audit log; needs 0002).
    Then run `supabase/migrations/0007_balance_integrity.sql` (balance integrity rules; needs 0002 and 0006, safe to re-run). Afterwards run `supabase/audit.sql` (read-only): each query should return no rows.
+   Then run `supabase/migrations/0008_notifications_and_receipts.sql` (notification wording and preferences, delete alerts, receipt size and type limits; safe to re-run). The app works before it is run, but without those notification features.
 3. **Authentication → URL Configuration**: set *Site URL* to your deployed URL (and add `http://localhost:3000/auth/callback` and `https://YOUR-DOMAIN/auth/callback` to *Redirect URLs*).
 4. **Authentication → Providers → Email**: keep email confirmation on for production.
 5. **Settings → API**: copy the Project URL and the **anon** key into `.env.local`.
@@ -61,3 +62,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for decisions, user journeys an
 - `/welcome`: skippable four-screen tour (new accounts land there; also linked from the landing and login pages). No database change.
 - `/analytics`: spending, shares, trends, categories, groups, contributions, balances and settlement history. Calculations are in `src/lib/analytics.ts`; balances come from the same ledger as the dashboard. All queries run as the signed-in user, so RLS applies. No database change.
 - Brand: coin graphics in `src/components/brand.tsx`, colours in `src/app/globals.css` (`--chart-1` / `--chart-2` are the chart series).
+
+## Receipt scanning
+
+Receipts are read in the browser with [Tesseract.js](https://github.com/naptha/tesseract.js): no outside service, no API key, no per-scan fee, and the photo only leaves the device if it is saved with an expense (private `receipts` bucket, group members only). `npm run dev` and `npm run build` first copy the reader files (about 14 MB) into `public/ocr`. Expect mistakes on crumpled, faded or handwritten receipts, which is why every scan must be reviewed before saving.

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { formatPHP } from "@/lib/engine";
 import { displayName, type Profile } from "@/lib/types";
 import { site } from "@/lib/site";
-import { Coin } from "./brand";
+import { Art, Coin } from "./brand";
 
 /** Taya logo: the coin-flip hand icon (public/logo.png) + wordmark. */
 export function Logo({ size = "md", light = false }: { size?: "md" | "lg"; light?: boolean }) {
@@ -71,14 +71,16 @@ export function EmptyState({
   title,
   body,
   action,
+  art,
 }: {
   title: string;
   body: string;
   action?: ReactNode;
+  art?: "flip" | "group" | "split" | "settle";
 }) {
   return (
     <div className="surface-soft rounded-xl2 border border-dashed border-forest-200 px-6 py-10 text-center">
-      <Coin size={40} className="mx-auto mb-3" />
+      {art ? <Art name={art} className="mx-auto mb-3 w-32 text-forest" /> : <Coin size={40} className="mx-auto mb-3" />}
       <p className="font-display text-lg font-bold text-forest">{title}</p>
       <p className="mx-auto mt-1 max-w-sm text-sm text-charcoal-400">{body}</p>
       {action && <div className="mt-5 flex justify-center">{action}</div>}

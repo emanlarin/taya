@@ -80,4 +80,18 @@ export interface Notification {
   created_at: string;
 }
 
+export interface NotificationPrefs {
+  expense_added: boolean;
+  expense_changes: boolean;
+  settlements: boolean;
+  reminders: boolean;
+  only_involved: boolean;
+}
+
+export interface QuickAddData {
+  me: string;
+  categories: Category[];
+  groups: { id: string; name: string; members: Member[] }[];
+}
+
 export const displayName = (p?: Profile | null) => p?.nickname || p?.full_name || "Kasama";

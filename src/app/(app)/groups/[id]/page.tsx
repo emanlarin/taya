@@ -10,6 +10,7 @@ import { Avatar, BackLink, EmptyState, Money, ProgressBar, StatusChip, timeAgo }
 import { AutoRefresh } from "@/components/auto-refresh";
 import { displayName } from "@/lib/types";
 import { FavoriteButton } from "@/components/favorites";
+import { PendingExpense, QuickAddButton } from "@/components/quick-add";
 import { PayBillButton } from "./pay-bill";
 import { PayFlow } from "./pay-flow";
 import { GroupSettings, type BalanceInfo } from "./group-settings";
@@ -136,9 +137,9 @@ export default async function GroupPage({
           <div className="flex shrink-0 items-center gap-1">
             <FavoriteButton kind="group" id={group.id} label={group.name} className="text-ivory hover:!bg-ivory/10" />
             {!archived && (
-              <Link href={`/groups/${group.id}/expenses/new`} className="btn bg-gold text-charcoal hover:bg-gold-300">
+              <QuickAddButton groupId={group.id} className="btn bg-gold text-charcoal hover:bg-gold-300">
                 + Expense
-              </Link>
+              </QuickAddButton>
             )}
             <Link href={`/groups/${group.id}?tab=settings`} aria-label="Group settings" className="flex h-11 w-11 items-center justify-center rounded-full text-ivory transition hover:bg-ivory/10 active:scale-95">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
@@ -221,11 +222,13 @@ export default async function GroupPage({
               </ul>
             </div>
           )}
+          <PendingExpense groupId={group.id} />
           {expenses.length === 0 ? (
             <EmptyState
-              title="No expenses yet"
-              body="Add your first expense — like a dinner or the Airbnb booking."
-              action={archived ? undefined : <Link href={`/groups/${group.id}/expenses/new`} className="btn btn-accent">+ Add an expense</Link>}
+              art="split"
+              title="Wala pang gastos. Simulan na ang first ambagan!"
+              body="Add your first expense, like a dinner or the Airbnb booking."
+              action={archived ? undefined : <QuickAddButton groupId={group.id} className="btn btn-accent">+ Add an expense</QuickAddButton>}
             />
           ) : (
             <div className="space-y-5">

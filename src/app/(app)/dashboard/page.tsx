@@ -5,10 +5,11 @@ import { formatPHP } from "@/lib/engine";
 import { buildLedger } from "@/lib/ledger";
 import { ExpenseRow } from "@/components/expense-views";
 import { AutoRefresh } from "@/components/auto-refresh";
-import { Avatar, EmptyState, Money, GroupAvatar } from "@/components/ui";
+import { Avatar, EmptyState, Money } from "@/components/ui";
 import { displayName, type Category, type Expense, type Group, type Profile } from "@/lib/types";
 import { fetchExpenses, fetchSettlements, getCategories, getFavoriteKeys } from "@/lib/data";
-import { FavoriteButton, FavoritesSection } from "@/components/favorites";
+import { FavoritesSection, GroupCards } from "@/components/favorites";
+import { PendingExpense } from "@/components/quick-add";
 import { Icon } from "@/components/icons";
 import { Art, HatiCoin } from "@/components/brand";
 
@@ -67,7 +68,7 @@ export default async function Dashboard() {
   const recentSettlements = settlements.filter((s) => s.status === "confirmed").slice(0, 4);
   const pendingForMe = settlements.filter((s) => s.status === "pending" && s.to_user === me);
 
-  const favGroups = groups.map((g) => ({ id: g.id, name: g.name, photoUrl: g.photo_url, sub: catOf(g.category_id)?.label ?? "Group" }));
+  const cards = groups.map((g) => ({ id: g.id, name: g.name, photoUrl: g.photo_url, sub: catOf(g.category_id)?.label ?? "Group", net: groupNet.get(g.id) ?? 0 }));
   const favExpenses = expenses
     .filter((x) => favKeys.includes(`expense:${x.id}`))
     .map((x) => ({ id: x.id, groupId: x.group_id, name: x.name, slug: catOf(x.category_id)?.slug ?? "", groupName: groupName(x.group_id), amountCentavos: x.amount_centavos }));
@@ -84,14 +85,13 @@ export default async function Dashboard() {
         </div>
         <div className="flex gap-2">
           <Link href="/groups/new" className="btn btn-outline">+ New group</Link>
-          {groups.length > 0 && <Link href="/groups?pick=expense" className="btn btn-accent">+ Expense</Link>}
         </div>
       </div>
 
       {allGroups.length === 0 && (
         <section className="surface-brand rounded-xl3 p-6 text-ivory">
           <Art name="group" className="mx-auto w-48 text-gold-300" />
-          <h2 className="mt-3 font-display text-2xl font-extrabold">Start your first group</h2>
+          <h2 className="mt-3 font-display text-2xl font-extrabold">Walang ambagan dito... yet!</h2>
           <p className="mt-1 text-sm text-ivory/80">Create one and invite friends, or join theirs with a code.</p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Link href="/groups/new" className="btn bg-gold text-charcoal hover:bg-gold-300">Create a group</Link>
@@ -103,6 +103,8 @@ export default async function Dashboard() {
 
       {allGroups.length > 0 && (
         <>
+      <GroupCards groups={cards} show="pinned" heading />
+
       {/* Totals */}
       <section className="grid grid-cols-2 gap-3 sm:gap-4" aria-label="Debt summary">
         <div className="surface-brand rounded-xl2 p-5 text-ivory shadow-lift">
@@ -143,60 +145,34 @@ export default async function Dashboard() {
         </div>
       )}
 
-      {favKeys.length > 0 && (
-        <section aria-label="Favorites">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="flex items-center gap-2 font-display text-xl font-extrabold text-forest"><Icon name="star" size={20} className="text-gold" /> Favorites</h2>
-            <Link href="/favorites" className="inline-flex min-h-[44px] items-center text-sm font-bold text-forest">See all</Link>
-          </div>
-          <FavoritesSection groups={favGroups} expenses={favExpenses} compact />
-        </section>
+      {/* Groups (pinned ones are already at the top) */}
+      {groups.length === 0 ? (
+        <EmptyState
+          art="group"
+          title="Walang ambagan dito... yet!"
+          body="Create a group for your next dinner, trip, or house expenses, then invite your friends."
+          action={<Link href="/groups/new" className="btn btn-primary">Create a group</Link>}
+        />
+      ) : (
+        <GroupCards groups={cards} show="others" heading />
       )}
 
-      {/* Groups */}
-      <section>
-        <h2 className="mb-3 font-display text-xl font-extrabold text-forest">Active groups</h2>
-        {groups.length === 0 ? (
-          <EmptyState
-            title="No groups yet"
-            body="Create a group for your next dinner, trip, or house expenses — then invite your friends."
-            action={<Link href="/groups/new" className="btn btn-primary">Create your first group</Link>}
-          />
-        ) : (
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {groups.map((g) => {
-              const net = groupNet.get(g.id) ?? 0;
-              const c = catOf(g.category_id);
-              return (
-                <li key={g.id} className="card flex min-w-0 items-center pr-1 transition hover:shadow-lift">
-                  <Link href={`/groups/${g.id}`} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-4 p-4">
-                    <GroupAvatar name={g.name} photoUrl={g.photo_url} />
-                    <span className="min-w-0 flex-1">
-                      <span className="line-clamp-2 break-words font-bold">{g.name}</span>
-                      <span className="block text-xs text-charcoal-400">{c?.label ?? "Group"}</span>
-                    </span>
-                    <span className="text-right text-sm">
-                      {net === 0 ? <span className="text-charcoal-400">All settled</span> : (
-                        <>
-                          <span className="block text-[11px] text-charcoal-400">{net > 0 ? "Owed to you" : "You owe"}</span>
-                          <Money centavos={Math.abs(net)} className={`font-bold ${net > 0 ? "text-forest" : "text-terracotta-600"}`} />
-                        </>
-                      )}
-                    </span>
-                  </Link>
-                  <FavoriteButton kind="group" id={g.id} label={g.name} />
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+      {favExpenses.length > 0 && (
+        <section aria-label="Starred expenses">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="flex items-center gap-2 font-display text-xl font-extrabold text-forest"><Icon name="star" size={20} className="text-gold" /> Starred expenses</h2>
+            <Link href="/favorites" className="inline-flex min-h-[44px] items-center text-sm font-bold text-forest">See all</Link>
+          </div>
+          <FavoritesSection groups={[]} expenses={favExpenses} compact />
+        </section>
+      )}
 
       <div className="grid gap-8 lg:grid-cols-2">
         <section className="min-w-0">
           <h2 className="mb-3 font-display text-xl font-extrabold text-forest">Recent expenses</h2>
+          <PendingExpense />
           {recentExpenses.length === 0 ? (
-            <p className="card p-5 text-sm text-charcoal-400">No expenses yet.</p>
+            <p className="card p-5 text-sm text-charcoal-400">Wala pang gastos. Simulan na ang first ambagan!</p>
           ) : (
             <ul className="card divide-y divide-ivory-300">
               {recentExpenses.map((x) => (

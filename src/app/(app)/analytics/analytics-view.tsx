@@ -50,8 +50,8 @@ export function AnalyticsView({
     return (
       <div className="card px-6 py-12 text-center">
         <Art name="split" className="mx-auto w-40" />
-        <p className="mt-4 font-display text-lg font-bold">Nothing to chart yet</p>
-        <p className="mx-auto mt-1 max-w-sm text-sm text-charcoal-400">Add an expense in any group and your spending shows up here.</p>
+        <p className="mt-4 font-display text-lg font-bold">Wala pang data.</p>
+        <p className="mx-auto mt-1 max-w-sm text-sm text-charcoal-400">Your spending insights will appear here!</p>
         <Link href={groups.length ? "/groups?pick=expense" : "/groups/new"} className="btn btn-primary mt-5">
           {groups.length ? "Add an expense" : "Create a group"}
         </Link>

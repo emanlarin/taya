@@ -15,5 +15,5 @@ for f in "$HERE"/../migrations/*.sql; do
   [[ "$(basename "$f")" == 0007* ]] && [[ -f "$HERE/legacy_seed.sql" ]] && run "$HERE/legacy_seed.sql"
   run "$f"
 done
-for f in "$HERE"/../migrations/0007*.sql; do [[ -f "$f" ]] && run "$f"; done  # must be safe to re-run
+for f in "$HERE"/../migrations/000[78]*.sql; do [[ -f "$f" ]] && run "$f"; done  # must be safe to re-run
 psql -X -q -v ON_ERROR_STOP=1 -h "$TMP" -U postgres -d postgres -f "$HERE/integrity.test.sql"
