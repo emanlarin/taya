@@ -72,5 +72,5 @@ async function run(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|icons/|ocr/|.*\\.(?:svg|png|jpg|jpeg|webp)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|icons/|ocr/|.*\\.(?:svg|png|jpg|jpeg|webp)$).*)"],
 };

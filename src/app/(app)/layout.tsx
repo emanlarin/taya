@@ -6,6 +6,7 @@ import { getAuthUser } from "@/lib/supabase/user";
 import type { Profile } from "@/lib/types";
 import { FavoritesProvider } from "@/components/favorites";
 import { getFavoriteKeys } from "@/lib/data";
+import { PushSync } from "@/components/push-card";
 import { QuickAddProvider } from "@/components/quick-add";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -22,6 +23,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <UiProvider>
       <FavoritesProvider initial={favKeys}>
+        <PushSync />
         <QuickAddProvider>
           <AppShell profile={(profile as Profile) ?? null} unread={count ?? 0}>
             {children}

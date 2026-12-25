@@ -66,3 +66,20 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for decisions, user journeys an
 ## Receipt scanning
 
 Receipts are read in the browser with [Tesseract.js](https://github.com/naptha/tesseract.js): no outside service, no API key, no per-scan fee, and the photo only leaves the device if it is saved with an expense (private `receipts` bucket, group members only). `npm run dev` and `npm run build` first copy the reader files (about 14 MB) into `public/ocr`. Expect mistakes on crumpled, faded or handwritten receipts, which is why every scan must be reviewed before saving.
+
+## Push notifications
+
+Web push, with no per-message fee. Sending runs in a Supabase Edge Function, so the service-role key never goes to Vercel or the browser.
+
+1. Run `supabase/migrations/0008_notifications_and_receipts.sql`, then `0009_web_push.sql`, in the SQL Editor.
+2. Make the keys once: `npx web-push generate-vapid-keys`. Also make a long random string to use as the push secret.
+3. Supabase → Edge Functions → deploy `supabase/functions/send-push` as `send-push` with **Verify JWT off** (the function checks the push secret itself).
+4. Supabase → Edge Functions → Secrets: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`mailto:you@example.com`), `TAYA_PUSH_SECRET`.
+5. SQL Editor (replace both values):
+   ```sql
+   select vault.create_secret('https://YOUR-PROJECT.supabase.co/functions/v1/send-push', 'taya_push_url');
+   select vault.create_secret('YOUR-PUSH-SECRET', 'taya_push_secret');
+   ```
+6. Vercel → Environment Variables: `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (the public key only), then redeploy.
+
+Each person turns it on per device from the Alerts page. On iPhone and iPad, Taya must be added to the Home Screen first.

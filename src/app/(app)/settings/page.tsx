@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getAuthUser } from "@/lib/supabase/user";
 import { Credit, PageHeader } from "@/components/ui";
 import { SettingsForm } from "./settings-form";
-import { signOut } from "@/app/actions";
+import { SignOutButton } from "@/components/sign-out-button";
 import Link from "next/link";
 import { ThemeSegmented } from "@/components/theme-controls";
 import { Icon } from "@/components/icons";
@@ -44,9 +44,7 @@ export default async function Settings() {
         </span>
         <span aria-hidden className="text-charcoal-300">→</span>
       </Link>
-      <form action={signOut} className="mt-6">
-        <button className="btn btn-danger w-full">Log out</button>
-      </form>
+      <SignOutButton />
       <Credit className="mt-8 text-center" />
     </div>
   );

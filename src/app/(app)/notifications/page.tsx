@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/ui";
 import type { Notification, NotificationPrefs } from "@/lib/types";
 import { markAllNotificationsRead } from "@/app/actions";
+import { PushCard } from "@/components/push-card";
 import { NotificationList, type Alert } from "./notification-list";
 import { PreferencesForm } from "./preferences-form";
 
@@ -79,6 +80,7 @@ export default async function Notifications() {
           ) : undefined
         }
       />
+      <PushCard />
       <NotificationList list={list} />
       <PreferencesForm initial={prefs.error ? null : ((prefs.data as NotificationPrefs | null) ?? DEFAULT_PREFS)} />
     </div>

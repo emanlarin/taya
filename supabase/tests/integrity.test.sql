@@ -133,6 +133,46 @@ select t_ok((select count(*) = 0 from expenses where id = :'lunch') and (select 
 select archive_group(:'gid', true);
 select delete_group(:'gid', 'G', true);
 select t_ok((select count(*) = 0 from groups where id = :'gid'), 'group delete still works');
+-- 0009: web push subscriptions
+reset role;
+set client_min_messages = notice;
+set role authenticated;
+select set_config('test.uid', :'a', false);
+select save_push_subscription('https://fcm.googleapis.com/fcm/send/device1', repeat('k', 87), repeat('s', 22));
+select t_ok((select count(*) = 1 from push_subscriptions), 'push: own device saved');
+select t_fails($q$select save_push_subscription('https://evil.example.com/x', repeat('k',87), repeat('s',22))$q$, 'check constraint', 'push: only real push services');
+select t_fails($q$select save_push_subscription('https://fcm.googleapis.com.evil.com/x', repeat('k',87), repeat('s',22))$q$, 'check constraint', 'push: look-alike host refused');
+select t_fails(format($q$insert into push_subscriptions(user_id,endpoint,p256dh,auth) values (%L,'https://web.push.apple.com/x',repeat('k',87),repeat('s',22))$q$, :'b'), 'permission denied', 'push: no direct inserts');
+select set_config('test.uid', :'b', false);
+select t_ok((select count(*) = 0 from push_subscriptions), 'push: others cannot read your devices');
+select save_push_subscription('https://fcm.googleapis.com/fcm/send/device1', repeat('k', 87), repeat('s', 22));
+select set_config('test.uid', :'a', false);
+select t_ok((select count(*) = 0 from push_subscriptions), 'push: a shared device moves to the new account');
+select set_config('test.uid', :'b', false);
+-- a notification must still be created when sending is not set up
+select set_config('test.uid', :'a', false);
+select create_group('Push', null, null) as pgid \gset
+select invite_code as pcode from groups where id = :'pgid' \gset
+select set_config('test.uid', :'b', false);
+select join_group_by_code(:'pcode');
+select set_config('test.uid', :'a', false);
+select format('[{"user_id":"%s","share_centavos":50},{"user_id":"%s","share_centavos":50}]', :'a', :'b') as ab \gset
+-- stand-ins for Supabase Vault and pg_net, to see what the trigger would send
+reset role;
+create schema if not exists vault; create schema if not exists net;
+create table vault.decrypted_secrets(name text, decrypted_secret text);
+insert into vault.decrypted_secrets values ('taya_push_url','https://example/functions/v1/send-push'), ('taya_push_secret','s3cret');
+create table net.calls(url text, body jsonb, headers jsonb);
+create function net.http_post(url text, body jsonb, headers jsonb) returns bigint language sql as $f$ insert into net.calls values (url, body, headers); select 1::bigint $f$;
+set role authenticated;
+select save_expense_v2(null, :'pgid', 'Push check', 100, null, current_date, 'paid', 'equal', '{}', null, null, :'ab', :'a_paid');
+select set_config('test.uid', :'b', false);
+select t_ok((select count(*) > 0 from notifications where user_id = :'b'), 'push: saving still works and notifies');
+reset role;
+select t_ok((select count(*) = 1 and bool_and(headers->>'x-taya-push-secret' = 's3cret') and bool_and(body ? 'id') from net.calls), 'push: one send per notification, only for people with a device');
+drop schema vault cascade; drop schema net cascade;
+reset role;
+
 \o
 \echo All database tests passed.
 

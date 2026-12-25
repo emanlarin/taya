@@ -502,6 +502,17 @@ export async function saveNotificationPrefs(prefs: NotificationPrefs): Promise<A
   return error ? { error: "Couldn't save your notification settings." } : { ok: "Saved." };
 }
 
+export async function savePushSubscription(sub: { endpoint: string; p256dh: string; auth: string }): Promise<ActionState> {
+  const sb = createClient();
+  const { error } = await sb.rpc("save_push_subscription", { p_endpoint: sub.endpoint, p_p256dh: sub.p256dh, p_auth: sub.auth });
+  return error ? { error: "Couldn't turn on notifications for this device." } : { ok: "Saved." };
+}
+
+export async function removePushSubscription(endpoint: string) {
+  const sb = createClient();
+  await sb.from("push_subscriptions").delete().eq("endpoint", endpoint); // RLS: your own rows only
+}
+
 export async function markAllNotificationsRead() {
   const sb = createClient();
   await sb.from("notifications").update({ read_at: new Date().toISOString() }).is("read_at", null);
