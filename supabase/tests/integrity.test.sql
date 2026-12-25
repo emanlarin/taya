@@ -170,6 +170,16 @@ select set_config('test.uid', :'b', false);
 select t_ok((select count(*) > 0 from notifications where user_id = :'b'), 'push: saving still works and notifies');
 reset role;
 select t_ok((select count(*) = 1 and bool_and(headers->>'x-taya-push-secret' = 's3cret') and bool_and(body ? 'id') from net.calls), 'push: one send per notification, only for people with a device');
+create function vault.create_secret(s text, n text) returns void language sql as $f$ insert into vault.decrypted_secrets values (n, s) $f$;
+select push_store_keys('pub1', 'priv1');
+select push_store_keys('pub2', 'priv2');
+select t_ok(push_config()->>'taya_vapid_public' = 'pub1' and push_config()->>'taya_vapid_private' = 'priv1', 'push: keys are made once and never replaced');
+set role authenticated;
+select t_fails('select push_config()', 'permission denied', 'push: signed-in users cannot read the keys');
+select t_fails($q$select push_store_keys('x', 'y')$q$, 'permission denied', 'push: signed-in users cannot write the keys');
+set role anon;
+select t_fails('select push_config()', 'permission denied', 'push: visitors cannot read the keys');
+reset role;
 drop schema vault cascade; drop schema net cascade;
 reset role;
 

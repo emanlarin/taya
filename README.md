@@ -71,15 +71,23 @@ Receipts are read in the browser with [Tesseract.js](https://github.com/naptha/t
 
 Web push, with no per-message fee. Sending runs in a Supabase Edge Function, so the service-role key never goes to Vercel or the browser.
 
-1. Run `supabase/migrations/0008_notifications_and_receipts.sql`, then `0009_web_push.sql`, in the SQL Editor.
-2. Make the keys once: `npx web-push generate-vapid-keys`. Also make a long random string to use as the push secret.
-3. Supabase → Edge Functions → deploy `supabase/functions/send-push` as `send-push` with **Verify JWT off** (the function checks the push secret itself).
-4. Supabase → Edge Functions → Secrets: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`mailto:you@example.com`), `TAYA_PUSH_SECRET`.
-5. SQL Editor (replace both values):
+1. Run `supabase/migrations/0008_notifications_and_receipts.sql`, `0009_web_push.sql`, then `0010_push_config.sql`, in the SQL Editor.
+2. Deploy `supabase/functions/send-push` as `send-push` with **Verify JWT off** (the function checks the push secret itself).
+3. SQL Editor (replace both values):
    ```sql
    select vault.create_secret('https://YOUR-PROJECT.supabase.co/functions/v1/send-push', 'taya_push_url');
-   select vault.create_secret('YOUR-PUSH-SECRET', 'taya_push_secret');
+   select vault.create_secret('https://YOUR-APP-ADDRESS', 'taya_push_subject');
    ```
-6. Vercel → Environment Variables: `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (the public key only), then redeploy.
+4. Make the keys once. The function creates them and keeps the private key in Vault:
+   ```sql
+   select net.http_post(
+     url := (select decrypted_secret from vault.decrypted_secrets where name = 'taya_push_url'),
+     body := '{"setup": true}'::jsonb,
+     headers := jsonb_build_object('Content-Type', 'application/json', 'x-taya-push-secret',
+       (select decrypted_secret from vault.decrypted_secrets where name = 'taya_push_secret')));
+   -- a few seconds later, the public key is in:
+   select content from net._http_response order by id desc limit 1;
+   ```
+5. Vercel → Environment Variables: `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (the public key only), then redeploy.
 
 Each person turns it on per device from the Alerts page. On iPhone and iPad, Taya must be added to the Home Screen first.

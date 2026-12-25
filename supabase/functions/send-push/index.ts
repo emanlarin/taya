@@ -17,19 +17,33 @@ function pathOf(n: { type: string; group_id: string | null; data: Record<string,
 }
 
 Deno.serve(async (req) => {
-  // the request carries only an id, and only the database knows the secret
-  const secret = env("TAYA_PUSH_SECRET");
-  if (!secret || req.headers.get("x-taya-push-secret") !== secret) return new Response("forbidden", { status: 403 });
-  const { id } = await req.json().catch(() => ({}));
-  if (typeof id !== "string") return new Response("bad request", { status: 400 });
-
+  // only the database knows the secret, so anything without it is turned away
+  const given = req.headers.get("x-taya-push-secret");
+  if (!given) return new Response("forbidden", { status: 403 });
   const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"));
+  const config = async () => ((await db.rpc("push_config")).data ?? {}) as Record<string, string>;
+  let cfg = await config();
+  if (!cfg.taya_push_secret || given !== cfg.taya_push_secret) return new Response("forbidden", { status: 403 });
+  const { id, setup } = await req.json().catch(() => ({}));
+
+  // one-time setup: make the key pair here, so the private key only ever lives in Vault
+  if (setup === true) {
+    if (!cfg.taya_vapid_public) {
+      const keys = webpush.generateVAPIDKeys();
+      const { error } = await db.rpc("push_store_keys", { p_public: keys.publicKey, p_private: keys.privateKey });
+      if (error) return new Response("could not save keys", { status: 500 });
+      cfg = await config();
+    }
+    return Response.json({ publicKey: cfg.taya_vapid_public });
+  }
+  if (typeof id !== "string") return new Response("bad request", { status: 400 });
   const { data: n } = await db.from("notifications").select("id, user_id, group_id, type, title, body, data").eq("id", id).maybeSingle();
   if (!n) return new Response("not found", { status: 404 });
   const { data: subs } = await db.from("push_subscriptions").select("id, endpoint, p256dh, auth").eq("user_id", n.user_id);
   if (!subs?.length) return Response.json({ sent: 0 });
 
-  webpush.setVapidDetails(env("VAPID_SUBJECT"), env("VAPID_PUBLIC_KEY"), env("VAPID_PRIVATE_KEY"));
+  if (!cfg.taya_vapid_public || !cfg.taya_vapid_private) return new Response("push keys not set up", { status: 500 });
+  webpush.setVapidDetails(cfg.taya_push_subject || env("SUPABASE_URL"), cfg.taya_vapid_public, cfg.taya_vapid_private);
   // push payloads are small, so long text is trimmed
   const payload = JSON.stringify({
     title: String(n.title).slice(0, 120),
