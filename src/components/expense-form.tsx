@@ -124,9 +124,11 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
   }
 
   const saved = useRef(false); // blocks a second submit while the page is navigating away
-  const canSave = preview.ok && !pending;
+  const canSave = preview.ok && d.name.trim().length > 0 && !pending;
   /** why the button is disabled, or what is about to be saved */
-  const status = preview.ok
+  const status = !d.name.trim()
+    ? "Enter a name for the expense."
+    : preview.ok
     ? `${formatPHP(preview.totalCentavos)} · ${Object.keys(preview.splits).length} ${Object.keys(preview.splits).length === 1 ? "person" : "people"}`
     : d.amount.trim()
     ? preview.error
@@ -157,8 +159,8 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
           </button>
         )}
         <div>
-          <label htmlFor="name" className="label">What's the expense? <span className="font-medium text-charcoal-400">(optional)</span></label>
-          <input id="name" className="field" value={d.name} maxLength={120} placeholder="e.g. Dinner at Jollibee" onChange={(e) => set("name", e.target.value)} />
+          <label htmlFor="name" className="label">What's the expense?</label>
+          <input id="name" className="field" value={d.name} maxLength={120} required placeholder="e.g. Dinner at Jollibee" onChange={(e) => set("name", e.target.value)} />
         </div>
         <div>
           <label htmlFor="amount" className="label">Amount (₱)</label>
@@ -361,7 +363,7 @@ export function ExpenseForm({ groupId, expenseId, members, categories, me, initi
       {serverError && <Alert tone="error">{serverError}</Alert>}
 
       <div className="capiz pb-safe fixed inset-x-0 bottom-[68px] z-30 border-t px-4 py-3 md:static md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
-        <p className={`mb-2 text-xs font-semibold ${preview.ok ? "text-forest" : "text-terracotta-600"}`}>{status}</p>
+        <p className={`mb-2 text-xs font-semibold ${preview.ok && d.name.trim() ? "text-forest" : "text-terracotta-600"}`}>{status}</p>
         <button type="submit" disabled={!canSave} className="btn btn-primary w-full md:w-auto">
           {pending ? "Saving…" : expenseId ? "Save changes" : "Save expense"}
         </button>

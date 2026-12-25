@@ -265,13 +265,8 @@ export async function saveExpense(
 ): Promise<ActionState & { id?: string }> {
   const sb = createClient();
   try {
-    // the description is optional: fall back to the category, then a plain word
-    let name = draft.name.trim().slice(0, 120);
-    if (!name && draft.categoryId) {
-      const { data: cat } = await sb.from("categories").select("label").eq("id", draft.categoryId).maybeSingle();
-      name = cat?.label ?? "";
-    }
-    name ||= "Expense";
+    const name = draft.name.trim().slice(0, 120);
+    if (!name) return { error: "Enter an expense name." };
     // When editing, read what is saved from the database (never from the browser).
     let stored: StoredSplit | undefined;
     if (expenseId) {

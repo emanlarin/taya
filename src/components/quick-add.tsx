@@ -196,11 +196,11 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
 
   function save() {
     if (!data || !group || !preview.ok || busy.current) return;
+    const name = d.name.trim();
+    if (!name) return setError("Enter a name for the expense.");
     if (file && file.size > MAX_RECEIPT_BYTES) return setError("Receipt must be 5MB or smaller.");
     busy.current = true;
     const snapshot = { draft: d, groupId: group.id, file, memberIds: members.map((m) => m.user_id) };
-    const category = data.categories.find((c) => c.id === d.categoryId)?.label;
-    const name = d.name.trim() || category || "Expense";
     const amountCentavos = preview.totalCentavos;
     setError(null);
     setPending({ groupId: group.id, name, amountCentavos });
@@ -338,6 +338,11 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
                       </button>
                     </div>
 
+                    <div>
+                      <label htmlFor="q-name" className="label">What's the expense?</label>
+                      <input id="q-name" className="field" required maxLength={120} autoComplete="off" placeholder="e.g. Dinner at Jollibee" value={d.name} onChange={(e) => set("name", e.target.value)} />
+                    </div>
+
                     <fieldset>
                       <legend className="label">Who paid?</legend>
                       <div className="flex flex-wrap gap-2">
@@ -408,7 +413,6 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
                         More details (optional){file ? " · receipt attached" : ""}
                       </summary>
                       <div className="space-y-3 pb-3">
-                        <label className="label !mb-0">Description<input className="field mt-1" maxLength={120} placeholder="e.g. Dinner at Jollibee" value={d.name} onChange={(e) => set("name", e.target.value)} /></label>
                         <div className="flex flex-wrap gap-2" role="group" aria-label="Category">
                           {data.categories.map((c) => (
                             <Chip key={c.id} on={d.categoryId === c.id} onClick={() => set("categoryId", d.categoryId === c.id ? null : c.id)}>
@@ -434,7 +438,8 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
               {!scanning && (
                 <div className="pb-safe border-t border-ivory-300 px-5 pt-3">
                   {error && <p role="alert" className="mb-2 text-sm font-semibold text-terracotta-600">{error}</p>}
-                  <button type="submit" className="btn btn-primary mb-1 w-full" disabled={!preview.ok || !group}>
+                  {preview.ok && !d.name.trim() && <p className="mb-2 text-xs font-semibold text-terracotta-600">Enter a name for the expense.</p>}
+                  <button type="submit" className="btn btn-primary mb-1 w-full" disabled={!preview.ok || !d.name.trim() || !group}>
                     {preview.ok ? `Save ${formatPHP(preview.totalCentavos)}` : "Save"}
                   </button>
                 </div>
