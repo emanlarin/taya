@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Avatar, Logo } from "./ui";
+import { Avatar, Wordmark } from "./ui";
 import type { Profile } from "@/lib/types";
 import { NavLinks } from "./nav-links";
 import { ThemeMenu } from "./theme-controls";
@@ -21,9 +21,8 @@ export function AppShell({
       <aside className="sticky top-0 hidden h-screen flex-col border-r border-ivory-300 bg-ivory-50 md:flex">
         <div className="px-6 pt-6">
           <Link href="/dashboard" aria-label="Taya home">
-            <Logo />
+            <Wordmark />
           </Link>
-          <p className="mt-1 text-xs font-medium text-charcoal-400">Sino ang taya?</p>
         </div>
         <nav className="mt-8 flex-1 px-3" aria-label="Main">
           <NavLinks unread={unread} variant="side" />
@@ -42,7 +41,7 @@ export function AppShell({
         {/* Mobile top bar */}
         <header className="capiz sticky top-0 z-30 flex items-center justify-between px-4 py-3 md:hidden">
           <Link href="/dashboard" aria-label="Taya home">
-            <Logo />
+            <Wordmark compact />
           </Link>
           <div className="flex items-center gap-1">
             <Link href="/notifications" aria-label={unread ? `Alerts, ${unread} unread` : "Alerts"} className="relative flex h-11 w-11 items-center justify-center rounded-full text-charcoal-500 transition active:scale-95">

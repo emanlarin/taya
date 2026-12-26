@@ -19,6 +19,16 @@ export function Logo({ size = "md", light = false }: { size?: "md" | "lg"; light
   );
 }
 
+/** Name and tagline without the icon, used in the signed-in app's header and sidebar. */
+export function Wordmark({ compact = false }: { compact?: boolean }) {
+  return (
+    <span className="inline-flex flex-col">
+      <span className={`font-display font-extrabold leading-none tracking-tight text-forest ${compact ? "text-3xl" : "text-[2.5rem]"}`}>taya</span>
+      <span className={`font-medium text-charcoal-400 ${compact ? "mt-1 text-[13px] leading-none" : "mt-1.5 text-[15px] leading-tight"}`}>Sino ang taya?</span>
+    </span>
+  );
+}
+
 export function Avatar({ profile, size = 36 }: { profile?: Profile | null; size?: number }) {
   const name = displayName(profile);
   const initials = name
