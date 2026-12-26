@@ -5,13 +5,23 @@ import { displayName, type Profile } from "@/lib/types";
 import { site } from "@/lib/site";
 import { Art, Coin } from "./brand";
 
-/** Taya logo: the coin-flip hand icon (public/logo.png) + wordmark. */
+/** Taya logo: the coin-flip hand with no tile behind it + wordmark. Dark backgrounds get the ivory hand. */
 export function Logo({ size = "md", light = false }: { size?: "md" | "lg"; light?: boolean }) {
   const s = size === "lg" ? 60 : 46;
+  const mark = (file: string, show: string) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={`/${file}.png`} alt="" width={s} height={s} className={show} style={{ width: s, height: s }} />
+  );
   return (
     <span className="inline-flex items-center gap-2.5">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/logo.png" alt="" width={s} height={s} className="rounded-[24%] ring-1 ring-forest/15 shadow-card" style={{ width: s, height: s }} />
+      {light ? (
+        mark("logo-mark-light", "")
+      ) : (
+        <>
+          {mark("logo-mark", "dark:hidden")}
+          {mark("logo-mark-light", "hidden dark:block")}
+        </>
+      )}
       <span className={`font-display font-extrabold tracking-tight ${size === "lg" ? "text-3xl" : "text-2xl"} ${light ? "text-ivory" : "text-forest"}`}>
         taya
       </span>
