@@ -20,35 +20,42 @@ export function Coin({ size = 64, className = "" }: { size?: number; className?:
   );
 }
 
+/** Point on a circle, in degrees clockwise from 12 o'clock. */
+function point(cx: number, cy: number, deg: number, r: number) {
+  const a = ((deg - 90) * Math.PI) / 180;
+  return [cx + r * Math.cos(a), cy + r * Math.sin(a)].map((v) => +v.toFixed(2));
+}
+
+/** Equal pie slices with the same width of gap between them, however many there are. */
+function Slices({ cx, cy, r, n, gap, fills }: { cx: number; cy: number; r: number; n: number; gap: number; fills: string[] }) {
+  if (n === 1) return <circle cx={cx} cy={cy} r={r} fill={fills[0]} />;
+  const step = 360 / n;
+  // wider slices need less of a push to open the same gap
+  const push = gap / 2 / Math.sin(Math.PI / n);
+  return (
+    <>
+      {Array.from({ length: n }, (_, i) => {
+        const [x, y] = point(cx, cy, step * (i + 0.5), push);
+        const from = point(x, y, step * i, r).join(" ");
+        const to = point(x, y, step * (i + 1), r).join(" ");
+        return <path key={i} d={`M${x} ${y} L${from} A${r} ${r} 0 0 1 ${to} Z`} fill={fills[i % fills.length]} />;
+      })}
+    </>
+  );
+}
+
 /** A coin cut into n shares, the pieces pulled slightly apart. */
 export function HatiCoin({ parts = 4, size = 120, className = "" }: { parts?: number; size?: number; className?: string }) {
   const n = Math.max(1, Math.min(8, parts));
-  const fills = ["#eab43c", "#c4553a", "#3f7a5f", "#f2cd72"];
-  const point = (deg: number, r: number) => {
-    const a = ((deg - 90) * Math.PI) / 180;
-    return `${(60 + r * Math.cos(a)).toFixed(2)} ${(60 + r * Math.sin(a)).toFixed(2)}`;
-  };
+  const colours = ["#eab43c", "#c4553a", "#3f7a5f", "#f2cd72"];
+  // pick how many colours to cycle so the pattern is even and no neighbours match
+  const fills = colours.slice(0, n % 3 === 0 || n % 4 === 1 ? 3 : 4);
   return (
     <svg width={size} height={size} viewBox="0 0 120 120" className={className} aria-hidden>
-      {n === 1 ? (
-        <circle cx="60" cy="60" r="48" fill={fills[0]} />
-      ) : (
-        Array.from({ length: n }, (_, i) => {
-          const from = (360 / n) * i;
-          const to = from + 360 / n;
-          return (
-            <path
-              key={i}
-              d={`M60 60 L${point(from, 48)} A48 48 0 0 1 ${point(to, 48)} Z`}
-              fill={fills[i % (n % fills.length === 1 ? fills.length - 1 : fills.length)]}
-              transform={`translate(${point((from + to) / 2, 5).split(" ").map((v) => (Number(v) - 60).toFixed(2)).join(" ")})`}
-            />
-          );
-        })
-      )}
+      <Slices cx={60} cy={60} r={50} n={n} gap={4} fills={fills} />
       <circle cx="60" cy="60" r="17" fill="#fdfbf6" />
       <g stroke="#1f4d3a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" fill="none">
-        <path d="M57 70V50h4.500a5.500 5.500 0 0 1 0 11H57M53 54h14M53 58h14" />
+        <path d="M54 70V50h4.5a5.5 5.5 0 0 1 0 11H54M50 54h16M50 58h16" />
       </g>
     </svg>
   );
@@ -89,13 +96,7 @@ export function Art({ name, className = "" }: { name: "flip" | "group" | "split"
           {coin(100, 82, 17)}
         </>
       )}
-      {name === "split" && (
-        <>
-          <path d="M97 70V18a55 55 0 0 1 48 82z" fill="#eab43c" />
-          <path d="M103 79l48 27a55 55 0 0 1-96 0z" fill="#3f7a5f" />
-          <path d="M91 72L43 99a55 55 0 0 1 48-82z" fill="#c4553a" />
-        </>
-      )}
+      {name === "split" && <Slices cx={100} cy={75} r={60} n={3} gap={6} fills={["#eab43c", "#3f7a5f", "#c4553a"]} />}
       {name === "settle" && (
         <>
           {person(36, 100, "#c4553a")}

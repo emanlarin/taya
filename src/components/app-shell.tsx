@@ -38,7 +38,7 @@ export function AppShell({
         </Link>
       </aside>
 
-      <div className="min-w-0 pb-28 md:pb-10">
+      <div className="min-w-0 pb-28 md:pb-28">
         {/* Mobile top bar */}
         <header className="capiz sticky top-0 z-30 flex items-center justify-between px-4 py-3 md:hidden">
           <Link href="/dashboard" aria-label="Taya home">

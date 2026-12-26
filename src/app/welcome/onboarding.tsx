@@ -107,7 +107,7 @@ function SplitDemo() {
   return (
     <>
       <p className="mt-3 text-charcoal-500">Example: you paid {formatPHP(EXAMPLE)} for dinner. Tap to leave someone out.</p>
-      <HatiCoin parts={inside.length} size={132} className="mx-auto my-3" />
+      <HatiCoin key={inside.length} parts={inside.length} size={132} className="anim-pop mx-auto my-3" />
       <ul className="card divide-y divide-ivory-300">
         {FRIENDS.map((f) => {
           const on = inside.includes(f);

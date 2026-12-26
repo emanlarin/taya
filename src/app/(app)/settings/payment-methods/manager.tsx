@@ -58,7 +58,7 @@ function MethodForm({ method, onDone }: { method: PaymentMethod | null; onDone: 
   }
 
   return (
-    <form action={action} className="card anim-pop space-y-4 p-5">
+    <form action={action} className="card anim-pop flex flex-col gap-4 p-5">
       <h2 className="font-display text-lg font-extrabold text-forest">{method ? "Edit payment method" : "Add a payment method"}</h2>
       {method && <input type="hidden" name="id" value={method.id} />}
       {removed && <input type="hidden" name="remove_qr" value="1" />}

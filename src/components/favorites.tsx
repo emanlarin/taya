@@ -126,7 +126,7 @@ export function FavoritesSection({ groups, expenses, compact = false }: { groups
       {g.length > 0 && (
         <ul className="grid gap-3 sm:grid-cols-2">
           {g.map((x) => (
-            <li key={x.id} className="card anim-pop flex min-w-0 items-center pr-1 transition hover:shadow-lift">
+            <li key={x.id} className="card flex min-w-0 items-center pr-1 transition hover:shadow-lift">
               <Link href={`/groups/${x.id}`} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 p-4">
                 <GroupAvatar name={x.name} photoUrl={x.photoUrl} size={44} />
                 <span className="min-w-0">
@@ -142,7 +142,7 @@ export function FavoritesSection({ groups, expenses, compact = false }: { groups
       {e.length > 0 && (
         <ul className="card divide-y divide-ivory-300">
           {e.map((x) => (
-            <li key={x.id} className="anim-pop flex items-center pr-1">
+            <li key={x.id} className="flex items-center pr-1">
               <Link href={`/groups/${x.groupId}/expenses/${x.id}`} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 p-4 hover:bg-forest-50/50">
                 <CategoryBadge slug={x.slug} size={40} />
                 <span className="min-w-0 flex-1">
@@ -189,7 +189,7 @@ export function GroupCards({ groups, show, heading }: { groups: GroupCard[]; sho
       )}
       <ul className="grid gap-3 sm:grid-cols-2">
         {list.map((g) => (
-          <li key={g.id} className={`card anim-pop flex min-w-0 items-center pr-1 transition hover:shadow-lift ${has("group", g.id) ? "!border-gold-300" : ""}`}>
+          <li key={g.id} className={`card flex min-w-0 items-center pr-1 transition hover:shadow-lift ${has("group", g.id) ? "!border-gold-300" : ""}`}>
             <Link href={`/groups/${g.id}`} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 p-4">
               <GroupAvatar name={g.name} photoUrl={g.photoUrl} />
               <span className="min-w-0 flex-1">

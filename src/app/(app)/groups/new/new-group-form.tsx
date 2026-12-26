@@ -10,7 +10,7 @@ import { CategoryIcon } from "@/components/icons";
 function Btn() {
   const { pending } = useFormStatus();
   return (
-    <button className="btn btn-primary w-full sm:w-auto" disabled={pending}>
+    <button className="btn btn-primary w-full sm:w-auto sm:self-start" disabled={pending}>
       {pending ? "Creating…" : "Create a group"}
     </button>
   );
@@ -21,7 +21,7 @@ export function NewGroupForm({ categories }: { categories: Category[] }) {
   const [cat, setCat] = useState<number | null>(categories[0]?.id ?? null);
 
   return (
-    <form action={action} className="card space-y-5 p-5 sm:p-6">
+    <form action={action} className="card flex flex-col gap-5 p-5 sm:p-6">
       <div>
         <label htmlFor="name" className="label">Group name</label>
         <input id="name" name="name" required maxLength={80} className="field" placeholder="e.g. Baguio Trip 2026" />

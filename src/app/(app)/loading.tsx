@@ -4,7 +4,7 @@ import { Coin } from "@/components/brand";
 export default function Loading() {
   return (
     <div className="space-y-6" aria-busy="true" aria-label="Loading">
-      <Coin size={36} className="anim-flip mx-auto !animate-[flip_1.4s_ease-in-out_infinite]" />
+      <Coin size={36} className="anim-flip-loop mx-auto" />
       <div className="space-y-2">
         <div className="skeleton h-4 w-24" />
         <div className="skeleton h-9 w-64" />

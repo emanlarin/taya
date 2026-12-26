@@ -72,7 +72,7 @@ export function NavLinks({ unread, variant }: { unread: number; variant: "side" 
       ))}
       <li style={{ gridColumnStart: 3, gridRowStart: 1 }} className="flex justify-center">
         <button type="button" onClick={() => open()} disabled={!!pending} className="flex min-h-[52px] w-full flex-col items-center justify-end gap-0.5 text-[11px] font-bold text-terracotta-600 active:scale-95">
-          <span className={`flex items-center justify-center rounded-full bg-terracotta text-white transition ${raised ? "-mt-7 h-14 w-14 shadow-lift ring-4 ring-ivory-50" : "h-7 w-12"}`}>
+          <span className={`flex items-center justify-center rounded-full bg-terracotta text-white transition-all duration-300 ${raised ? "-mt-7 h-14 w-14 shadow-lift ring-4 ring-ivory-50" : "h-7 w-12"}`}>
             {pending ? <Spinner /> : <Icon d="M12 5v14M5 12h14" />}
           </span>
           {pending ? "Saving…" : "Add expense"}

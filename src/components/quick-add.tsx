@@ -267,7 +267,7 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
 
       {/* stays mounted so a half-typed entry survives closing and failed saves */}
       <div
-        className={`fixed inset-0 z-50 flex items-end justify-center transition-[visibility,background-color] duration-200 md:items-center md:p-6 ${isOpen ? "visible bg-charcoal/45" : "invisible bg-transparent"}`}
+        className={`fixed inset-0 z-50 flex items-end justify-center transition-[visibility,background-color] duration-300 md:items-center md:p-6 ${isOpen ? "visible bg-charcoal/45" : "invisible bg-transparent"}`}
         onMouseDown={(e) => e.target === e.currentTarget && close()}
       >
         <div
@@ -276,7 +276,7 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
           role="dialog"
           aria-modal="true"
           aria-labelledby="quick-title"
-          className={`flex max-h-[92dvh] w-full flex-col rounded-t-3xl border border-ivory-300 bg-ivory-50 shadow-lift outline-none transition duration-200 ease-out md:max-w-lg md:rounded-3xl ${isOpen ? "translate-y-0 opacity-100" : "translate-y-8 opacity-0"}`}
+          className={`flex max-h-[92dvh] w-full flex-col rounded-t-3xl border border-ivory-300 bg-ivory-50 shadow-lift outline-none transition duration-300 ease-[cubic-bezier(.2,.8,.2,1)] md:max-w-lg md:rounded-3xl ${isOpen ? "translate-y-0 opacity-100" : "translate-y-full md:translate-y-8 md:opacity-0"}`}
         >
           <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-3">
             <h2 id="quick-title" className="font-display text-xl font-extrabold text-forest">Add expense</h2>

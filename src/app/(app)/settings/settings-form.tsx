@@ -7,7 +7,7 @@ import { Alert, Avatar } from "@/components/ui";
 function Btn() {
   const { pending } = useFormStatus();
   return (
-    <button className="btn btn-primary w-full sm:w-auto" disabled={pending}>
+    <button className="btn btn-primary w-full sm:w-auto sm:self-start" disabled={pending}>
       {pending ? "Saving…" : "Save"}
     </button>
   );
@@ -20,7 +20,7 @@ export function SettingsForm({
 }) {
   const [state, action] = useFormState<ActionState, FormData>(updateProfile, {});
   return (
-    <form action={action} className="card space-y-5 p-5 sm:p-6">
+    <form action={action} className="card flex flex-col gap-5 p-5 sm:p-6">
       <div className="flex items-center gap-4">
         <Avatar profile={profile} size={72} />
         <div className="min-w-0">

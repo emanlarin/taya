@@ -118,7 +118,7 @@ export default async function Dashboard() {
       </section>
 
       {unpaidMine.length > 0 && (
-        <div className="anim-pop rounded-xl2 border border-terracotta-200 bg-terracotta-50 p-4 text-sm">
+        <div className="rounded-xl2 border border-terracotta-200 bg-terracotta-50 p-4 text-sm">
           <strong className="text-terracotta-600">
             You have {unpaidMine.length} unpaid payment{unpaidMine.length > 1 ? "s" : ""}
           </strong>{" "}
