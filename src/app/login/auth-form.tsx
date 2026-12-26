@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import { signIn, signUp, type ActionState } from "@/app/actions";
 import { Alert } from "@/components/ui";
+import { MIN_PASSWORD_LENGTH } from "@/lib/password";
 
 function Submit({ children }: { children: React.ReactNode }) {
   const { pending } = useFormStatus();
@@ -48,11 +49,11 @@ export function AuthForm({ initialMode, next }: { initialMode: "login" | "signup
             name="password"
             type="password"
             required
-            minLength={mode === "signup" ? 8 : undefined}
+            minLength={mode === "signup" ? MIN_PASSWORD_LENGTH : undefined}
             autoComplete={mode === "login" ? "current-password" : "new-password"}
             className="field"
           />
-          {mode === "signup" && <p className="hint">At least 8 characters.</p>}
+          {mode === "signup" && <p className="hint">At least {MIN_PASSWORD_LENGTH} characters. A few unrelated words works well.</p>}
         </div>
         {state.error && <Alert tone="error">{state.error}</Alert>}
         {state.ok && <Alert tone="ok">{state.ok}</Alert>}

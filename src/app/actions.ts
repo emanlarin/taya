@@ -1,5 +1,6 @@
 "use server";
 
+import { passwordProblem } from "@/lib/password";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -43,10 +44,12 @@ export async function signUp(_: ActionState, form: FormData): Promise<ActionStat
   const wanted = safeNext(form.get("next"));
   const next = wanted === "/dashboard" ? "/welcome" : wanted;
   if (!fullName) return { error: "Please enter your name." };
-  if (password.length < 8) return { error: "Password must be at least 8 characters." };
+  const email = String(form.get("email") ?? "").trim();
+  const problem = passwordProblem(password, { name: fullName, email });
+  if (problem) return { error: problem };
 
   const { data, error } = await sb.auth.signUp({
-    email: String(form.get("email") ?? "").trim(),
+    email,
     password,
     options: {
       data: { full_name: fullName },
